@@ -1,4 +1,40 @@
 @media (max-width: 760px) {
+  .carbon-marketing .marketing-header { height: auto !important; }
+  .carbon-marketing .marketing-header .header-inner {
+    display: flex !important;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0 .375rem;
+    height: auto !important;
+    min-height: 65px !important;
+    padding-inline: clamp(.75rem, 4vw, 1.25rem) !important;
+  }
+  .carbon-marketing .marketing-actions { margin-inline: auto 0; gap: .25rem !important; }
+  .carbon-marketing .marketing-actions button { min-height: 44px; }
+  .carbon-marketing .mobile-toggle { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+  .carbon-marketing .marketing-header .marketing-links {
+    display: none;
+    position: static;
+    order: 1;
+    flex: 0 0 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0 !important;
+    margin: 0 !important;
+    padding: .25rem 0 .5rem !important;
+    border-top: 1px solid var(--field-line) !important;
+    box-shadow: none;
+  }
+  .carbon-marketing .marketing-header .marketing-links.open { display: flex; }
+  .carbon-marketing .marketing-header .marketing-links a {
+    min-height: 44px;
+    justify-content: flex-start;
+    padding: .625rem .5rem !important;
+    font-size: .875rem !important;
+    transform: none;
+  }
+  .carbon-marketing .marketing-header :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
   /* Perspective creates a containing block for fixed descendants, including the bottom nav. */
   .workspace .app-main { perspective: none; }
   .workspace .app-sidebar, .workspace .header-greeting, .workspace .header-avatar { display: none; }

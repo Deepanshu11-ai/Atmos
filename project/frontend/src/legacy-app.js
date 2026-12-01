@@ -354,7 +354,17 @@ async function execute(work, success) {
 const logo = (dark = false) => `<span class="logo ${dark ? 'logo-dark' : ''}"><span class="logo-symbol">✳</span> atmos<span class="logo-period">.</span></span>`;
 
 function marketingHeader() {
-  return `<header class="marketing-header"><div class="site-container header-inner"><a class="nav-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><nav class="marketing-links ${state.mobileMenu ? 'open' : ''}" aria-label="Main navigation"><a href="#how-it-works" data-scroll="how-it-works">How it works</a><a href="#pricing" data-scroll="pricing">Pricing</a><a href="#why-atmos" data-scroll="why-atmos">Why Atmos</a></nav><div class="marketing-actions">${state.profile ? `<button class="nav-workspace" data-route="dashboard">Open workspace ${icon('arrowUp', 15)}</button>` : `<button class="nav-login" data-route="login">Log in</button><button class="nav-cta" data-route="register">Get started ${icon('arrowUp', 15)}</button>`}</div><button class="mobile-toggle" data-action="menu" aria-label="Toggle navigation">${icon(state.mobileMenu ? 'close' : 'menu', 23)}</button></div></header>`;
+  return `<header class="marketing-header"><div class="site-container header-inner"><a class="nav-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><nav id="marketing-navigation" class="marketing-links ${state.mobileMenu ? 'open' : ''}" aria-label="Main navigation"><a href="#how-it-works" data-scroll="how-it-works">How it works</a><a href="#pricing" data-scroll="pricing">Pricing</a><a href="#why-atmos" data-scroll="why-atmos">Why Atmos</a></nav><div class="marketing-actions">${state.profile ? `<button class="nav-workspace" data-route="dashboard">Open workspace ${icon('arrowUp', 15)}</button>` : `<button class="nav-login" data-route="login">Log in</button><button class="nav-cta" data-route="register">Get started ${icon('arrowUp', 15)}</button>`}</div><button class="mobile-toggle" data-action="menu" aria-label="Toggle navigation" aria-controls="marketing-navigation" aria-expanded="${state.mobileMenu}">${icon(state.mobileMenu ? 'close' : 'menu', 23)}</button></div></header>`;
+}
+function setMarketingMenu(open, moveFocus = false) {
+  state.mobileMenu = open;
+  const links = app.querySelector('#marketing-navigation');
+  const toggle = app.querySelector('.mobile-toggle[data-action="menu"]');
+  if (!links || !toggle) return;
+  links.classList.toggle('open', open);
+  toggle.setAttribute('aria-expanded', String(open));
+  toggle.innerHTML = icon(open ? 'close' : 'menu', 23);
+  if (moveFocus) (open ? links.querySelector('a') : toggle)?.focus({ preventScroll: true });
 }
 function planCard(name, plan, index, context = 'landing') {
   const featured = index === 1;
@@ -1949,10 +1959,16 @@ function render() {
 }
 
 window.addEventListener('hashchange', () => {
-  if (['how-it-works', 'pricing', 'why-atmos'].includes(location.hash.slice(1))) { state.mobileMenu = false; return; }
+  if (['how-it-works', 'pricing', 'why-atmos'].includes(location.hash.slice(1))) { setMarketingMenu(false); return; }
   const route = routeFromHash();
   if (state.route === route) return;
   navigate(route);
+});
+app.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && state.mobileMenu && event.target.closest('.marketing-header')) {
+    event.preventDefault();
+    setMarketingMenu(false, true);
+  }
 });
 function playNavigationTransition(origin, complete) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { complete(); return; }
@@ -1979,10 +1995,10 @@ app.addEventListener('click', (event) => {
     event.preventDefault();
     const destination = document.getElementById(target.dataset.scroll);
     if (!destination) return;
-    state.mobileMenu = false;
     playNavigationTransition(target, () => {
+      setMarketingMenu(false);
       history.replaceState(null, '', `#${target.dataset.scroll}`);
-      destination.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      destination.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
     });
     return;
   }
@@ -1994,7 +2010,7 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (target.dataset.selectPlan) { state.selectedPlan = target.dataset.selectPlan; render(); }
-   if (target.dataset.action === 'menu') { state.mobileMenu = !state.mobileMenu; render(); }
+  if (target.dataset.action === 'menu') setMarketingMenu(!state.mobileMenu, true);
   if (target.dataset.action === 'dismiss') { state.notice = null; render(); }
   if (target.dataset.action === 'toggle-support') { state.supportOpen = !state.supportOpen; render(); }
   if (target.dataset.action === 'support-suggest') {
