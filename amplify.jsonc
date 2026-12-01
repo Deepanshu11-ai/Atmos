@@ -1,0 +1,8 @@
+{
+  "name": "atmos",
+  "deploy": {
+    "install": "npm --prefix project/frontend ci --include=dev",
+    "build": "npm --prefix project/frontend run build",
+    "output_directory": "project/frontend/dist"
+  }
+}
