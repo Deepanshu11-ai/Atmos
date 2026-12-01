@@ -3,7 +3,7 @@
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
-from app.database import Base
+from app.database import Base, LandCreditOrder, USER_ROLE_CHECK
 
 
 def initialize_database(engine: Engine) -> None:
@@ -21,6 +21,25 @@ def initialize_database(engine: Engine) -> None:
             conn.execute(text("ALTER TABLE departments ADD COLUMN owner_id INTEGER"))
 
         Base.metadata.create_all(bind=conn)
+
+        required_route_columns = {
+            col["name"] for col in inspect(conn).get_columns("land_credit_orders")
+            if col["name"] in {"linked_account", "transfer_id"} and not col["nullable"]
+        }
+        if required_route_columns:
+            if engine.dialect.name == "postgresql":
+                for name in sorted(required_route_columns):
+                    conn.execute(text(f"ALTER TABLE land_credit_orders ALTER COLUMN {name} DROP NOT NULL"))
+            elif engine.dialect.name == "sqlite":
+                # SQLite cannot drop NOT NULL in place. This table has no inbound foreign keys.
+                with conn.begin_nested():
+                    conn.execute(text("ALTER TABLE land_credit_orders RENAME TO land_credit_orders_old"))
+                    conn.execute(text("DROP INDEX IF EXISTS ix_land_credit_orders_seller_id"))
+                    table = LandCreditOrder.__table__
+                    table.create(conn)
+                    columns = ", ".join(table.columns.keys())
+                    conn.execute(text(f"INSERT INTO land_credit_orders ({columns}) SELECT {columns} FROM land_credit_orders_old"))
+                    conn.execute(text("DROP TABLE land_credit_orders_old"))
 
         if inspector.has_table("credit_purchases") and not any(
             column["name"] == "receipt_emailed_at" for column in inspector.get_columns("credit_purchases")
@@ -50,14 +69,11 @@ def initialize_database(engine: Engine) -> None:
         ))
 
         if engine.dialect.name == "postgresql" and inspector.has_table("users"):
-            for constraint in inspect(conn).get_check_constraints("users"):
-                if constraint["name"] == "ck_users_role" and "data_officer" not in constraint["sqltext"]:
-                    conn.execute(text("ALTER TABLE users DROP CONSTRAINT ck_users_role"))
-                    conn.execute(text(
-                        "ALTER TABLE users ADD CONSTRAINT ck_users_role "
-                        "CHECK (role IN ('admin', 'employee', 'data_officer', 'compliance_manager'))"
-                    ))
-                    break
+            role_check = next((item for item in inspect(conn).get_check_constraints("users")
+                               if item["name"] == "ck_users_role"), None)
+            if role_check is None or "landowner_seller" not in role_check["sqltext"]:
+                conn.execute(text("ALTER TABLE users DROP CONSTRAINT IF EXISTS ck_users_role"))
+                conn.execute(text(f"ALTER TABLE users ADD CONSTRAINT ck_users_role CHECK ({USER_ROLE_CHECK})"))
 
         # An owner can sign up before creating their first department.
         if inspector.has_table("users") and any(
@@ -76,7 +92,6 @@ def initialize_database(engine: Engine) -> None:
                 {"id": department_id},
             )
             conn.execute(text("UPDATE users SET department_id = :id WHERE department_id IS NULL"), {"id": department_id})
-            conn.execute(text("ALTER TABLE users ALTER COLUMN department_id SET NOT NULL"))
             conn.execute(text(
                 "ALTER TABLE users ADD CONSTRAINT fk_users_department_id "
                 "FOREIGN KEY (department_id) REFERENCES departments (id)"

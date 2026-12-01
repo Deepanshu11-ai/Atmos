@@ -1,11 +1,9 @@
 import * as THREE from 'three';
-
-let activeLedger;
+import { renderWhenVisible } from './scene-lifecycle.js';
 
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export function mountCreditsLedger(section) {
-  activeLedger?.dispose();
   const host = section?.querySelector('[data-credits-ledger]');
   if (!host || !window.WebGLRenderingContext) return;
 
@@ -125,8 +123,7 @@ export function mountCreditsLedger(section) {
   observer.observe(host);
   resize();
 
-  let frame;
-  const tick = (time) => {
+  const stop = renderWhenVisible(host, (time) => {
     const rect = section.getBoundingClientRect();
     const progress = Math.max(0, Math.min(1, (innerHeight - rect.top) / (innerHeight + rect.height)));
     const float = reducedMotion() ? 0 : Math.sin(time * .0007) * .05;
@@ -140,8 +137,15 @@ export function mountCreditsLedger(section) {
     markers.rotation.z = -time * .00012;
     markers.children.forEach((marker, index) => { marker.position.z = .48 + Math.sin(time * .0014 + index * 2.4) * .18; });
     renderer.render(scene, camera);
-    frame = requestAnimationFrame(tick);
+  });
+  return () => {
+    stop();
+    observer.disconnect();
+    scene.traverse((object) => {
+      object.geometry?.dispose?.();
+      (Array.isArray(object.material) ? object.material : [object.material]).filter(Boolean).forEach((material) => material.dispose());
+    });
+    renderer.dispose();
+    host.replaceChildren();
   };
-  frame = requestAnimationFrame(tick);
-  activeLedger = { dispose: () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.dispose(); host.replaceChildren(); } };
 }

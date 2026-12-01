@@ -1,11 +1,8 @@
-import './style.css';
-import './carbon-theme.css';
 import { request } from './api.js';
-import { mountForestScene, mountThreePlanet } from './three-planet.js';
-import { mountScrollForest } from './scroll-forest.js';
-import { mountCreditsLedger } from './credits-ledger-3d.js';
-import { mountFooterBiome } from './footer-biome-3d.js';
 import { enhanceMotion } from './motion-enhancements.js';
+import { mountSceneNear } from './scene-lifecycle.js';
+import { cfoPreview, setCfoScenario } from './cfo-preview.js';
+import { forecastPage } from './forecast-page.js';
 
 const iconPaths = {
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -26,12 +23,14 @@ const iconPaths = {
   close: '<path d="M5 5 19 19M19 5 5 19"/>',
   refresh: '<path d="M20 11a8 8 0 1 0-2 6m2 2v-6h-6"/>',
   bolt: '<path d="m13 2-9 11h7l-1 9 10-12h-7l0-8Z"/>',
+  forecast: '<path d="M4 4v16h16M7 15l4-5 3 2 5-6m-4 0h4v4"/>',
+  cloud: '<path d="M6 18a4 4 0 1 1 .7-7.9 6 6 0 0 1 11.6 1.5A3.2 3.2 0 1 1 18 18Z"/>',
+  leaf: '<path d="M20 4c-7 0-13 3-13 9a5 5 0 0 0 5 5c6 0 8-7 8-14ZM4 20l10-10"/>',
   file: '<path d="M6 2h8l4 4v16H6z"/><path d="M14 2v5h5M9 13h6M9 17h6"/>',
   upload: '<path d="M12 16V4m-4 4 4-4 4 4M5 14v6h14v-6"/>',
   download: '<path d="M12 4v12m-4-4 4 4 4-4M5 20h14"/>',
   message: '<path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.8 8.8 0 0 1-3.5-.8L4 20l1.4-3.5A7.5 7.5 0 1 1 20 11.5Z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01"/>',
   send: '<path d="m21 3-7.5 18-3.8-7.7L2 9.5 21 3Z"/><path d="m9.7 13.3 4-4"/>',
-  drive: '<path d="m8 3 4 7-4 7H3l4-7-4-7h5Zm4 7 4-7h5l-4 7 4 7h-5l-4-7Zm-4 7h5l4 7H8l-4-7h4Z"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="m8 5 11 7-11 7V5Z"/>',
   gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8H7.5A2.5 2.5 0 1 1 10 5.5L12 8Zm0 0h4.5A2.5 2.5 0 1 0 14 5.5L12 8Z"/>',
@@ -40,8 +39,10 @@ const icon = (name, size = 20) => `<svg width="${size}" height="${size}" viewBox
 const nav = [
   ['dashboard', 'Overview', 'grid'],
   ['purchase', 'Buy credits', 'wallet'],
+  ['marketplace', 'Marketplace', 'leaf'],
   ['bills', 'Bills', 'file'],
   ['emissions', 'Emissions', 'bolt'],
+  ['forecast', 'Forecast', 'forecast'],
   ['activity', 'Activity', 'clock'],
   ['team', 'Team members', 'people'],
   ['departments', 'Departments', 'layers'],
@@ -54,10 +55,12 @@ const when = (value) => new Date(value).toLocaleDateString('en-US', { month: 'sh
 const admin = () => state.profile?.role === 'admin';
 const dataOfficer = () => state.profile?.role === 'data_officer';
 const complianceManager = () => state.profile?.role === 'compliance_manager';
+const landownerSeller = () => state.profile?.role === 'landowner_seller';
 const visibleNav = () => nav.filter(([key]) => {
+  if (key === 'marketplace') return admin();
   if (dataOfficer()) return key === 'bills';
   if (complianceManager() && key === 'purchase') return false;
-  if (key === 'emissions') return admin() || complianceManager();
+  if (key === 'emissions' || key === 'forecast') return admin() || complianceManager();
   if (key === 'bills') return admin();
   return admin() || !['team', 'departments'].includes(key);
 });
@@ -79,13 +82,15 @@ const state = {
   busy: false, notice: null, selectedPlan: null, mobileMenu: false, loading: true,
   supportOpen: false, supportMessages: [], supportDraft: '', supportBusy: false,
   plansLoading: false, plansError: '', authMood: 'neutral',
+  billFile: null, billUploading: false,
+  market: null, marketError: '', marketDraft: {}, marketQuantities: {}, signupRole: 'admin',
+  marketBalance: null, marketBalanceError: false,
+  sellerWallet: null, sellerWalletError: false, marketplaceDeliveryDrafts: {},
+  forecast: null, forecastHorizon: 3,
 };
 
 const api = (path, options = {}) => request(path, { token: state.token, ...options });
 let razorpayScript;
-let googleApiScript;
-let googleIdentityScript;
-let googlePickerModule;
 function loadRazorpay() {
   if (window.Razorpay) return Promise.resolve();
   if (!razorpayScript) razorpayScript = new Promise((resolve, reject) => {
@@ -96,67 +101,6 @@ function loadRazorpay() {
     document.head.append(script);
   });
   return razorpayScript;
-}
-function loadGoogleScript(src, type) {
-  const cached = type === 'api' ? googleApiScript : googleIdentityScript;
-  if (cached) return cached;
-  const promise = new Promise((resolve, reject) => {
-    const script = document.createElement('script');
-    script.src = src;
-    script.async = true;
-    script.defer = true;
-    script.onload = resolve;
-    script.onerror = () => reject(new Error('Could not load Google Drive. Check your connection and try again.'));
-    document.head.append(script);
-  });
-  if (type === 'api') googleApiScript = promise;
-  else googleIdentityScript = promise;
-  return promise;
-}
-function loadGooglePickerModule() {
-  if (googlePickerModule) return googlePickerModule;
-  googlePickerModule = Promise.all([
-    loadGoogleScript('https://apis.google.com/js/api.js', 'api'),
-    loadGoogleScript('https://accounts.google.com/gsi/client', 'identity'),
-  ]).then(() => new Promise((resolve, reject) => {
-    if (!window.gapi) { reject(new Error('Google Drive did not load. Check your connection and try again.')); return; }
-    window.gapi.load('picker', {
-      callback: resolve,
-      onerror: () => reject(new Error('Could not start Google Drive Picker. Check that the Google Picker API is enabled.')),
-      timeout: 10000,
-      ontimeout: () => reject(new Error('Google Drive Picker took too long to load. Please try again.')),
-    });
-  }));
-  return googlePickerModule;
-}
-async function chooseGoogleDrivePdf() {
-  const config = await api('/bills/google-drive/config');
-  if (!config.configured) throw new Error('Google Drive is not configured. Ask an administrator to add GOOGLE_DRIVE_CLIENT_ID and GOOGLE_DRIVE_API_KEY.');
-  await loadGooglePickerModule();
-  if (!window.google?.accounts?.oauth2 || !window.google?.picker) throw new Error('Google Drive is not ready. Please refresh the page and try again.');
-  const token = await new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: config.client_id,
-      scope: 'https://www.googleapis.com/auth/drive.readonly',
-      callback: (response) => response.error ? reject(new Error(response.error_description || 'Google sign-in was not completed.')) : resolve(response.access_token),
-      error_callback: () => reject(new Error('Google sign-in was not completed.')),
-    });
-    client.requestAccessToken({ prompt: 'consent' });
-  });
-  const picked = await new Promise((resolve, reject) => {
-    const view = new window.google.picker.DocsView(window.google.picker.ViewId.PDFS).setIncludeFolders(true);
-    const picker = new window.google.picker.PickerBuilder().addView(view).setOAuthToken(token).setDeveloperKey(config.api_key).setOrigin(window.location.protocol + '//' + window.location.host).setCallback((data) => {
-      if (data.action === window.google.picker.Action.PICKED) resolve(data.docs[0]);
-      if (data.action === window.google.picker.Action.CANCEL) reject(new Error('Google Drive selection was cancelled.'));
-    });
-    if (config.app_id) picker.setAppId(config.app_id);
-    picker.build().setVisible(true);
-  });
-  const response = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(picked.id)}?alt=media`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error('Google Drive could not download the selected PDF.');
-  const blob = await response.blob();
-  if (blob.size > 10 * 1024 * 1024) throw new Error('PDF bills must be 10 MB or smaller.');
-  return new File([blob], picked.name || 'google-drive-bill.pdf', { type: 'application/pdf' });
 }
 async function openRazorpayCheckout(order) {
   await loadRazorpay();
@@ -173,7 +117,7 @@ async function openRazorpayCheckout(order) {
       currency: order.currency,
       order_id: order.order_id,
       name: 'Atmos',
-      description: `${order.credits.toLocaleString()} carbon credits`,
+      description: order.description || `${order.credits.toLocaleString()} carbon credits`,
       prefill: { name: state.profile.name, email: state.profile.email },
       theme: { color: '#173f35' },
       handler: (payment) => finish(resolve, payment),
@@ -195,10 +139,11 @@ async function loadPlans() {
     state.plansError = error.message;
   } finally {
     state.plansLoading = false;
-    render();
+    if (state.route === 'purchase') render();
   }
 }
 function clearSession() {
+  state.billFile = null;
   state.token = '';
   sessionStorage.removeItem('atmos.token');
   state.profile = null;
@@ -210,15 +155,124 @@ function clearSession() {
   state.billsError = '';
   state.emissions = null;
   state.emissionsError = '';
+  state.forecast = null;
+  state.forecastHorizon = 3;
   state.department = '';
+  state.market = null;
+  state.marketError = '';
+  state.marketDraft = {};
+  state.marketQuantities = {};
+  state.marketBalance = null;
+  state.marketBalanceError = false;
+  state.sellerWallet = null;
+  state.sellerWalletError = false;
+  state.marketplaceDeliveryDrafts = {};
+}
+const forecastDepartment = () => admin() ? state.department : String(state.profile?.department_id ?? '');
+let forecastLoad = 0;
+function renderForecast() {
+  if (state.route !== 'forecast' || state.loading || state.busy) return;
+  const focused = document.activeElement?.id === 'forecast-horizon';
+  render();
+  if (focused) document.querySelector('#forecast-horizon')?.focus({ preventScroll: true });
+}
+async function loadForecast() {
+  const department = forecastDepartment();
+  if (!state.token || !department || !(admin() || complianceManager())) return;
+  const sequence = ++forecastLoad;
+  const token = state.token;
+  const horizon = state.forecastHorizon;
+  const active = () => sequence === forecastLoad && token === state.token && department === forecastDepartment();
+  state.forecast = { department, horizon, loading: true };
+  renderForecast();
+  try {
+    const data = await api(`/emissions/forecast?${new URLSearchParams({ department_id: department, horizon })}`);
+    if (active()) state.forecast = { department, horizon, data };
+  } catch (error) {
+    if (active()) state.forecast = { department, horizon, error: error.message };
+  } finally {
+    if (active()) renderForecast();
+  }
+}
+const marketplaceBalanceRoutes = ['dashboard', 'purchase', 'marketplace'];
+let marketBalanceLoad = 0;
+async function loadMarketplaceBalance() {
+  if (!admin() || !state.token) return;
+  const sequence = ++marketBalanceLoad;
+  const token = state.token;
+  const active = () => sequence === marketBalanceLoad && token === state.token;
+  try {
+    const result = await api('/marketplace/balance');
+    if (!active()) return;
+    state.marketBalance = result;
+    state.marketBalanceError = false;
+  } catch {
+    if (!active()) return;
+    state.marketBalanceError = true;
+  }
+  for (const [selector, text] of [
+    ['[data-marketplace-balance]', marketplaceBalanceText()],
+    ['[data-credit-breakdown]', marketplaceBalanceBreakdown()],
+  ]) {
+    const value = app.querySelector(selector);
+    if (value && value.textContent !== text) value.textContent = text;
+  }
+}
+let sellerWalletLoad = 0;
+async function loadSellerWallet() {
+  if (!landownerSeller() || !state.token) return;
+  const token = state.token;
+  const sequence = ++sellerWalletLoad;
+  const active = () => token === state.token && sequence === sellerWalletLoad;
+  try {
+    const result = await api('/marketplace/seller-wallet');
+    if (!active()) return;
+    state.sellerWallet = result;
+    state.sellerWalletError = false;
+  } catch {
+    if (!active()) return;
+    state.sellerWalletError = true;
+  }
+  for (const value of app.querySelectorAll('[data-wallet-balance]')) {
+    const text = walletAmountText(value.dataset.walletBalance);
+    if (value.textContent !== text) value.textContent = text;
+  }
+}
+let marketLoad = 0;
+async function loadMarketplace({ quiet = false } = {}) {
+  if (!state.token || !(admin() || landownerSeller())) return;
+  const sequence = ++marketLoad;
+  const token = state.token;
+  const active = () => sequence === marketLoad && token === state.token;
+  let changed = !quiet;
+  try {
+    const [result] = await Promise.all([api('/marketplace/'), loadSellerWallet()]);
+    if (active()) {
+      changed ||= Boolean(state.marketError) || JSON.stringify(state.market) !== JSON.stringify(result);
+      state.market = result;
+      state.marketError = '';
+    }
+  } catch (error) {
+    if (!active()) return;
+    if (error.status === 401) { clearSession(); navigate('login'); return; }
+    if (quiet) return;
+    state.marketError = error.message;
+  } finally {
+    if (changed && active() && state.route === 'marketplace' && !state.busy && !state.loading) render();
+  }
 }
 function navigate(route) {
+  const changed = route !== state.route;
+  if (route !== state.route) state.billFile = null;
   state.selectedPlan = null;
   state.mobileMenu = false;
   state.notice = null;
   state.route = route;
   if (location.hash !== `#${route}`) location.hash = route;
   render();
+  if (changed && route === 'marketplace' && state.route === route) void loadMarketplace();
+  if (changed && route === 'forecast' && state.route === route) void loadForecast();
+  if (changed && state.route === route && marketplaceBalanceRoutes.includes(route)) void loadMarketplaceBalance();
   window.scrollTo(0, 0);
 }
 async function refresh() {
@@ -226,6 +280,7 @@ async function refresh() {
   const profile = await api('/users/me');
   state.profile = profile;
   if (admin()) {
+    if (marketplaceBalanceRoutes.includes(state.route)) void loadMarketplaceBalance();
     state.departments = await api('/admin/departments');
     if (!state.departments.some((department) => String(department.id) === state.department)) state.department = String(profile.department_id ?? state.departments[0]?.id ?? '');
   } else {
@@ -241,12 +296,7 @@ async function refresh() {
     return;
   }
   const query = admin() ? `?department_id=${encodeURIComponent(state.department)}` : '';
-  if (admin()) {
-    [state.balance, state.users, state.transactions] = await Promise.all([
-      api(`/credits/balance${query}`),
-      api(`/admin/users${query}`),
-      api(`/admin/credits/transactions${query}`),
-    ]);
+  const loadBills = async () => {
     try {
       state.bills = await api(`/bills${query}`);
       state.billsError = '';
@@ -254,6 +304,8 @@ async function refresh() {
       state.bills = [];
       state.billsError = error.message;
     }
+  };
+  const loadEmissions = async () => {
     try {
       state.emissions = await api(`/emissions${query}`);
       state.emissionsError = '';
@@ -261,30 +313,23 @@ async function refresh() {
       state.emissions = null;
       state.emissionsError = error.message;
     }
+  };
+  if (admin()) {
+    [state.balance, state.users, state.transactions] = await Promise.all([
+      api(`/credits/balance${query}`),
+      api(`/admin/users${query}`),
+      api(`/admin/credits/transactions${query}`),
+      loadBills(),
+      loadEmissions(),
+    ]);
   } else {
-    if (dataOfficer()) {
-      state.balance = await api('/credits/balance');
-      try {
-        state.bills = await api('/bills');
-        state.billsError = '';
-      } catch (error) {
-        state.bills = [];
-        state.billsError = error.message;
-      }
-    } else {
-      state.balance = await api('/credits/balance');
-      state.bills = [];
-      state.billsError = '';
-      if (complianceManager()) {
-        try {
-          state.emissions = await api('/emissions');
-          state.emissionsError = '';
-        } catch (error) {
-          state.emissions = null;
-          state.emissionsError = error.message;
-        }
-      }
-    }
+    state.bills = [];
+    state.billsError = '';
+    [state.balance] = await Promise.all([
+      api('/credits/balance'),
+      ...(dataOfficer() ? [loadBills()] : []),
+      ...(complianceManager() ? [loadEmissions()] : []),
+    ]);
     state.users = [];
     state.transactions = [];
   }
@@ -975,6 +1020,10 @@ function authPageWithDepartment() {
 function authPage() {
   return authPageWithDepartment()
     .replace(/<label class="field"><span>Workspace \/ department name<\/span>.*?<\/label>/, '')
+    .replace('<form data-form="register">', `<form data-form="register"><label class="field"><span>Account type</span><select name="role"><option value="admin">Workspace owner</option><option value="landowner_seller" ${state.signupRole === 'landowner_seller' ? 'selected' : ''}>Landowner Seller</option></select></label>`)
+    .replace('Create your account, then turn everyday evidence into informed climate action.', 'Manage carbon accounting for a team, or sell credits issued for your land project.')
+    .replace('Create your workspace', 'Create account')
+    .replace('Log in to my workspace', 'Log in')
     .replace('Create your workspace and bring your team along.', 'Create your account. Add your first department whenever you’re ready.')
     .replace('Create my workspace', 'Create my account');
 }
@@ -1007,12 +1056,13 @@ function purchaseWithDepartment() {
   return `${pageHead('FUEL THE NEXT BIG THING', 'Choose your next move.', 'Simple prepaid credits for all the things your team is ready to do.')}${admin() ? `<div class="purchase-balance">${icon('wallet', 21)}<span>Your current balance in <strong>${esc(state.balance?.department_name)}</strong></span><strong>${count(state.balance?.balance)} credits</strong></div>` : `<div class="purchase-balance">${icon('shield', 21)}<span>Only a workspace admin can add credits. Your shared balance is <strong>${count(state.balance?.balance)} credits</strong>.</span></div>`}<div class="purchase-heading"><div><span class="overline">CREDIT PACKS</span><h2>A little or a lot. It’s your call.</h2></div><p>Every credit stays with your team until you use it.</p></div><div class="pricing-grid app-pricing">${Object.entries(state.plans).map(([key, details], index) => planCard(key, details, index, 'app')).join('') || '<p>Loading plans…</p>'}</div>${state.selectedPlan && plan ? `<div class="modal-backdrop" data-action="close-modal"><section class="checkout-modal" role="dialog" aria-modal="true" aria-labelledby="checkout-title"><button class="modal-close" data-action="close-modal" aria-label="Close">${icon('close', 20)}</button><span class="eyebrow-line"><span class="tiny-star">✳</span> ONE STEP AWAY</span><h2 id="checkout-title">Ready to keep going?</h2><p>Review the pack for your team before you add it.</p><div class="checkout-summary"><div><span>Credit pack</span><strong>${esc(name[0].toUpperCase() + name.slice(1))}</strong></div><div><span>Credits to add</span><strong>+${count(plan.credits)}</strong></div><div><span>Displayed pack price</span><strong>${money(plan)}</strong></div><div><span>New balance</span><strong>${count((state.balance?.balance || 0) + plan.credits)} credits</strong></div></div><div class="demo-note">${icon('shield', 18)} Demo purchase: credits are added immediately. No payment is collected.</div><button class="pill-button dark full-width" data-action="confirm-purchase" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Adding credits…' : `Add ${count(plan.credits)} credits`} ${icon('arrow', 18)}</button></section></div>` : ''}<div class="purchase-footnote">${icon('spark', 21)} <span>Credits are shared with your team and never expire. <strong>Keep making good things happen.</strong></span></div>`;
 }
 function purchase() {
-  if (admin() && !state.departments.length) return `${pageHead('CREDIT PACKS', 'First, make room for your team.', 'Create a department before adding credits to its shared balance.')}<section class="first-department"><span class="first-department-icon">${icon('layers', 32)}</span><h2>Your credits need a home.</h2><p>Create your first department, then choose a credit pack for your team.</p><button class="pill-button dark" data-route="departments">Create a department ${icon('arrow', 17)}</button></section>`;
+  if (admin() && !state.departments.length) return `${pageHead('CREDIT PACKS', 'First, make room for your team.', 'Create a department before adding credits to its shared balance.')}${marketplaceBalanceCard()}<section class="first-department"><span class="first-department-icon">${icon('layers', 32)}</span><h2>Your credits need a home.</h2><p>Create your first department, then choose a credit pack for your team.</p><button class="pill-button dark" data-route="departments">Create a department ${icon('arrow', 17)}</button></section>`;
   if (!Object.keys(state.plans).length) {
     if (!state.plansLoading && !state.plansError) void loadPlans();
-    return `${pageHead('CREDIT PACKS', 'Buy credits.', 'Choose a pack for your department.')}<section class="surface-card"><div class="empty-state"><h3>${state.plansLoading ? 'Loading credit packs…' : 'Could not load credit packs.'}</h3><p>${esc(state.plansError || 'Fetching the latest available plans.')}</p>${state.plansLoading ? '' : '<button class="pill-button dark" data-action="reload-plans">Try again</button>'}</div></section>`;
+    return `${pageHead('CREDIT PACKS', 'Buy credits.', 'Choose a pack for your department.')}${marketplaceBalanceCard()}<section class="surface-card"><div class="empty-state"><h3>${state.plansLoading ? 'Loading credit packs…' : 'Could not load credit packs.'}</h3><p>${esc(state.plansError || 'Fetching the latest available plans.')}</p>${state.plansLoading ? '' : '<button class="pill-button dark" data-action="reload-plans">Try again</button>'}</div></section>`;
   }
   return purchaseWithDepartment()
+    .replace('<div class="purchase-heading">', `${marketplaceBalanceCard()}<div class="purchase-heading">`)
     .replace('Displayed pack price', 'Amount to pay')
     .replace('New balance', 'New balance after payment')
     .replace('Demo purchase: credits are added immediately. No payment is collected.', 'Secure test payment powered by Razorpay. Credits are added only after verification.')
@@ -1025,12 +1075,20 @@ function activity() {
   return `${pageHead('WORKSPACE ACTIVITY', 'Every move matters.', 'A clear view of the credits coming in and going out.')}<div class="activity-summary"><span class="stat-icon violet">${icon('clock', 21)}</span><div><strong>${count(state.transactions.length)} transactions</strong><span>For ${esc(state.balance?.department_name)}</span></div><span class="summary-balance">${count(state.balance?.balance)} credits available</span></div><section class="surface-card activity-card"><div class="card-heading"><div><span class="overline">YOUR CREDIT HISTORY</span><h2>Recent transactions</h2></div></div>${activityRows()}</section>`;
 }
 const fileSize = (bytes) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+function billFileError(file) {
+  if (!file.name.toLowerCase().endsWith('.pdf')) return 'Choose a PDF bill to upload.';
+  if (!file.size) return 'The selected PDF is empty. Choose another file.';
+  if (file.size > 10 * 1024 * 1024) return 'PDF bills must be 10 MB or smaller.';
+  return '';
+}
 function bills() {
-  // Load Google resources while this page is visible, leaving the OAuth popup
-  // request directly tied to the later button click.
-  if (!googlePickerModule) loadGooglePickerModule().catch(() => { googlePickerModule = undefined; });
   const rows = state.billsError ? `<div class="empty-state"><span class="empty-icon">${icon('refresh', 25)}</span><h3>Could not load stored bills.</h3><p>${esc(state.billsError)}</p><button class="subtle-button" data-action="refresh">Try again</button></div>` : state.bills.length ? `<div class="bill-list">${state.bills.map((bill) => `<div class="bill-row"><span class="bill-file-icon">${icon('file', 21)}</span><span class="bill-details"><strong>${esc(bill.filename)}</strong><small>${when(bill.created_at)} · ${fileSize(bill.size_bytes)}</small></span><button class="bill-download" data-action="download-bill" data-bill-id="${bill.id}" data-filename="${esc(bill.filename)}" ${state.busy ? 'disabled' : ''} aria-label="Download ${esc(bill.filename)}">${icon('download', 18)} Download</button></div>`).join('')}</div>` : `<div class="empty-state"><span class="empty-icon">${icon('file', 25)}</span><h3>No bills uploaded yet.</h3><p>Your stored PDF bills will appear here.</p></div>`;
-  const upload = `<section class="surface-card bill-upload-card"><span class="overline">ADD SUPPORTING DOCUMENT</span><h2>Upload a bill</h2><p>Select a PDF bill to store securely with this department’s records.</p><form data-form="bill"><label class="file-drop"><input name="file" type="file" accept="application/pdf,.pdf" required><span class="upload-mark">${icon('upload', 24)}</span><strong>Choose a PDF bill</strong><small>PDF only, up to 10 MB</small></label><div class="upload-options"><span>or</span><button class="subtle-button drive-button" type="button" data-action="google-drive" ${state.busy ? 'disabled' : ''}>${icon('drive', 16)} Add from Google Drive</button></div><button class="pill-button dark full-width" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Uploading…' : 'Upload and store bill'} ${icon('arrow', 17)}</button></form></section>`;
+  const file = state.billFile;
+  const upload = `<section class="surface-card bill-upload-card"><span class="overline">ADD SUPPORTING DOCUMENT</span><h2>Upload a bill</h2><p>Select a PDF bill to store securely with this department’s records.</p><form data-form="bill">
+    <label class="file-drop"><input name="file" type="file" accept="application/pdf,.pdf" aria-label="Choose a PDF bill" aria-describedby="bill-file-status" ${state.busy ? 'disabled' : ''}><span class="upload-mark">${icon('upload', 24)}</span><strong>${state.billUploading ? 'Uploading PDF…' : 'Choose a PDF bill'}</strong><small>PDF only, up to 10 MB</small></label>
+    <p id="bill-file-status" class="bill-file-status" role="status">${file ? `${state.billUploading ? 'Uploading' : 'Selected'}: ${esc(file.name)} · ${fileSize(file.size)}` : ''}</p>
+    <button class="pill-button dark full-width" type="submit" ${state.busy || !file ? 'disabled' : ''}>${state.billUploading ? 'Uploading…' : 'Upload and store bill'} ${icon('arrow', 17)}</button>
+  </form></section>`;
   const eyebrow = dataOfficer() ? 'DATA OFFICER WORKSPACE' : 'ADMIN BILL RECORDS';
   const description = dataOfficer() ? 'Upload supporting bills and track the carbon credits allocated by your admin.' : `Review bills uploaded for ${esc(state.balance?.department_name || 'the selected department')}.`;
   return `${pageHead(eyebrow, 'Bills and carbon credits.', description, `<button class="subtle-button" data-action="refresh" ${state.busy ? 'disabled' : ''}>${icon('refresh', 16)} Refresh</button>`)}<section class="carbon-balance"><span class="stat-icon mint">${icon('spark', 21)}</span><div><span>${dataOfficer() ? 'CARBON CREDITS GIVEN BY ADMIN' : 'DEPARTMENT CARBON CREDITS'}</span><strong>${count(state.balance?.balance)}</strong><small>Available for ${esc(state.balance?.department_name || 'your department')}</small></div><span class="live-balance"><i></i> Updated balance</span></section><div class="bill-grid">${upload}<section class="surface-card stored-bills"><div class="card-heading"><div><span class="overline">DEPARTMENT RECORDS</span><h2>Stored bills <small class="count-tag">${state.bills.length}</small></h2></div></div>${rows}</section></div>`;
@@ -1054,8 +1112,12 @@ function emissions() {
   const actionDisabled = state.busy || (!data.pending_bills && !data.pending_credit_applications) || (data.pending_bills && !data.ai_configured);
   return `${pageHead('COMPLIANCE INTELLIGENCE', 'Your emissions, made clear.', 'See where emissions come from, whether they are improving, and what to do next.', `<span class="report-actions"><button class="subtle-button" data-action="download-report" ${state.busy ? 'disabled' : ''}>${icon('download', 16)} Download report</button><button class="pill-button dark" data-action="email-report" ${state.busy ? 'disabled' : ''}>Email report ${icon('arrowUp', 16)}</button><button class="subtle-button" data-action="analyze-emissions" ${actionDisabled ? 'disabled' : ''}>${actionLabel} ${icon('spark', 16)}</button></span>`)}${!data.ai_configured && data.pending_bills ? '<div class="analytics-alert">Azure analysis is not configured. Set <code>AZURE_AI_PROJECT_ENDPOINT</code>, <code>AZURE_AI_API_KEY</code>, and <code>AZURE_AI_MODEL</code> on the backend.</div>' : ''}${total ? `<section class="carbon-explainer"><div><span>WHAT DOES ${carbon(total).toUpperCase()} CO₂e MEAN?</span><strong>About the same climate impact as driving <em>${count(Math.round(total / 0.21))} km</em> in a typical petrol car.</strong></div><div><span>CARBON CREDITS RETIRED</span><strong><em>${count(data.credits_used)} credit${data.credits_used === 1 ? '' : 's'}</em> deducted at 1 credit per tonne CO₂e.</strong></div><p>CO₂e combines carbon dioxide and other greenhouse gases into one comparable number. Combined emissions are rounded up once: 9.50 tonnes uses 10 credits.</p></section>` : ''}<div class="emission-stats"><article><span>ESTIMATED EMISSIONS</span><strong>${carbon(data.total_co2e_kg)} CO₂e</strong><small>Lower is better</small></article><article><span>BILLS INCLUDED</span><strong>${count(data.analyzed_bills)}</strong><small>${count(data.pending_bills)} still waiting</small></article><article><span>BIGGEST EMISSION SOURCE</span><strong>${esc(data.categories[0]?.category || '—')}</strong><small>${data.categories[0] ? `${(Number(data.categories[0].co2e_kg) / Math.max(total, 1) * 100).toFixed(0)}% of your total` : 'No source data yet'}</small></article></div><div class="analytics-grid"><section class="surface-card trend-card"><div class="card-heading"><div><span class="overline">IS IT GETTING BETTER?</span><h2>Emissions each month</h2><p>Measured in kilograms of CO₂ equivalent</p></div></div>${monthlyGraph}</section><section class="surface-card source-card"><div class="card-heading"><div><span class="overline">WHERE TO ACT FIRST</span><h2>What causes your emissions?</h2><p>Each source shown as a share of the total</p></div></div>${categoryGraph}</section></div><div class="analytics-grid lower"><section class="surface-card"><div class="card-heading"><div><span class="overline">REDUCTION PLAYBOOK</span><h2>Recommended next moves</h2></div></div><ol class="reduction-tips">${suggestions}</ol></section><section class="surface-card"><div class="card-heading"><div><span class="overline">HOW WE CALCULATED IT</span><h2>Bill estimates</h2></div></div><div class="emission-records">${records}</div></section></div>`;
 }
+const canRemoveMember = (person) => admin() && person.user_id !== state.profile.user_id && ['data_officer', 'compliance_manager'].includes(person.role);
+function teamMemberRow(person) {
+  return `<div class="member-row"><span class="person-avatar">${esc(person.name.slice(0, 2).toUpperCase())}</span><span class="member-details"><strong>${esc(person.name)}</strong><small>${esc(person.email)}</small></span><div class="member-actions"><em>${esc(person.role)}</em>${canRemoveMember(person) ? `<button type="button" class="subtle-button member-remove" data-action="remove-member" data-user-id="${person.user_id}" aria-label="Remove ${esc(person.name)}" ${state.busy ? 'disabled' : ''}>Remove</button>` : ''}</div></div>`;
+}
 function teamWithDepartment() {
-  return `${pageHead('THE PEOPLE BEHIND IT ALL', 'Better with your people.', 'Bring your teammates into your shared workspace.')}<div class="management-grid"><section class="surface-card"><div class="card-heading"><div><span class="overline">YOUR PEOPLE</span><h2>Team members <small class="count-tag">${state.users.length}</small></h2></div></div>${state.users.length ? `<div class="members">${state.users.map((person) => `<div class="member-row"><span class="person-avatar">${esc(person.name.slice(0, 2).toUpperCase())}</span><span><strong>${esc(person.name)}</strong><small>${esc(person.email)}</small></span><em>${esc(person.role)}</em></div>`).join('')}</div>` : `<div class="empty-state"><span class="empty-icon">${icon('people', 25)}</span><h3>Room for more.</h3><p>Add a teammate to get started together.</p></div>`}</section><section class="surface-card form-card"><span class="overline">GROW TOGETHER</span><h2>Add a team member</h2><p>Give someone access to this department’s shared credits.</p><form data-form="user">${field('Full name', 'name', 'text', 'placeholder="Sam Taylor" maxlength="255"')}${field('Email address', 'email', 'email', 'placeholder="sam@company.com"')}${field('Temporary password', 'password', 'password', 'placeholder="At least 8 characters" minlength="8" maxlength="128" autocomplete="new-password"')}<label class="field">Role<select name="role"><option value="employee">Team member</option><option value="admin">Department admin</option></select></label><button class="pill-button dark full-width" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Adding…' : 'Add team member'} ${icon('arrow', 17)}</button></form></section></div>`;
+  return `${pageHead('THE PEOPLE BEHIND IT ALL', 'Better with your people.', 'Bring your teammates into your shared workspace.')}<div class="management-grid"><section class="surface-card"><div class="card-heading"><div><span class="overline">YOUR PEOPLE</span><h2>Team members <small class="count-tag">${state.users.length}</small></h2></div></div>${state.users.length ? `<div class="members">${state.users.map(teamMemberRow).join('')}</div>` : `<div class="empty-state"><span class="empty-icon">${icon('people', 25)}</span><h3>Room for more.</h3><p>Add a teammate to get started together.</p></div>`}</section><section class="surface-card form-card"><span class="overline">GROW TOGETHER</span><h2>Add a team member</h2><p>Give someone access to this department’s shared credits.</p><form data-form="user">${field('Full name', 'name', 'text', 'placeholder="Sam Taylor" maxlength="255"')}${field('Email address', 'email', 'email', 'placeholder="sam@company.com"')}${field('Temporary password', 'password', 'password', 'placeholder="At least 8 characters" minlength="8" maxlength="128" autocomplete="new-password"')}<label class="field">Role<select name="role"><option value="employee">Team member</option><option value="admin">Department admin</option></select></label><button class="pill-button dark full-width" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Adding…' : 'Add team member'} ${icon('arrow', 17)}</button></form></section></div>`;
 }
 function team() {
   if (!state.departments.length) return `${pageHead('TEAM MEMBERS', 'First, create a department.', 'Every team member needs a department to call home.')}<section class="first-department"><h2>Make space for your team.</h2><p>Create your first department, then add your people to it.</p><button class="pill-button dark" data-route="departments">Create a department ${icon('arrow', 17)}</button></section>`;
@@ -1080,7 +1142,7 @@ function departments() {
 }
 
 function carbonLanding() {
-  const signedInRoute = state.profile ? 'dashboard' : 'register';
+  const signedInRoute = landownerSeller() ? 'marketplace' : state.profile ? 'dashboard' : 'register';
   return `<div class="marketing carbon-marketing">${marketingHeader()}
     <main>
       <div class="ambient-forest-host" data-ambient-forest aria-hidden="true"></div>
@@ -1090,10 +1152,11 @@ function carbonLanding() {
           <h1>Measure what<br>your business<em>leaves behind.</em></h1>
           <p>Turn utility bills and operational evidence into a clear emissions picture. Track CO₂e, identify hotspots, and move from reporting to reduction.</p>
            <div class="hero-actions">
-             <button class="atmos-button atmos-button-primary" data-route="${signedInRoute}">${state.profile ? 'Open workspace' : 'Start measuring'} ${icon('arrowUp', 17)}</button>
+             <button class="atmos-button atmos-button-primary" data-route="${signedInRoute}">${landownerSeller() ? 'Open seller workspace' : state.profile ? 'Open workspace' : 'Start measuring'} ${icon('arrowUp', 17)}</button>
              <a class="atmos-button atmos-button-secondary" href="#how-it-works" data-scroll="how-it-works">Explore the workflow ${icon('arrow', 17)}</a>
-          </div>
-          <div class="carbon-proof"><span>${icon('shield', 18)}</span><p><strong>Evidence-led accounting</strong> Every estimate stays connected to its source document.</p></div>
+           </div>
+           ${!state.profile ? '<p><button class="text-action emphasized" data-route="register" data-seller-signup>Sell land carbon credits</button></p>' : ''}
+           <div class="carbon-proof"><span>${icon('shield', 18)}</span><p><strong>Evidence-led accounting</strong> Every estimate stays connected to its source document.</p></div>
         </div>
          <div class="carbon-hero-visual" aria-label="Interactive carbon globe">
            <div class="three-planet-host" data-three-planet aria-label="Interactive three-dimensional carbon data planet"></div>
@@ -1571,7 +1634,7 @@ function carbonAuth() {
 }
 
 function carbonDashboard() {
-  if (admin() && !state.departments.length) return dashboard();
+  if (admin() && !state.departments.length) return `${dashboard()}${marketplaceBalanceCard()}`;
   const data = state.emissions || { total_co2e_kg: 0, analyzed_bills: 0, pending_bills: 0, credits_used: 0, categories: [], monthly: [] };
   const total = Number(data.total_co2e_kg || 0);
   const leading = data.categories?.[0];
@@ -1580,6 +1643,7 @@ function carbonDashboard() {
   const change = previous?.co2e_kg ? ((Number(latest?.co2e_kg || 0) - Number(previous.co2e_kg)) / Number(previous.co2e_kg)) * 100 : null;
   const trendClass = change !== null && change > 0 ? 'rising' : 'falling';
   return `${pageHead('CARBON PERFORMANCE', `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${esc(state.profile.name.split(' ')[0])}.`, 'Your operational carbon picture, from evidence to action.', `<button class="subtle-button" data-action="refresh" ${state.busy ? 'disabled' : ''}>${icon('refresh', 16)} Refresh data</button>`)}
+    ${marketplaceBalanceCard()}
     <section class="carbon-dashboard-hero">
       <div class="dashboard-footprint"><span><i></i> TOTAL MEASURED FOOTPRINT</span><strong>${carbon(total)}<small>CO₂e</small></strong><p>${data.analyzed_bills ? `Calculated from ${count(data.analyzed_bills)} analyzed source document${data.analyzed_bills === 1 ? '' : 's'}.` : 'Upload evidence to establish your emissions baseline.'}</p><button class="pill-button light" data-route="emissions">Open emissions analysis ${icon('arrow', 17)}</button></div>
       <div class="dashboard-signal"><span>PERIOD SIGNAL</span><div class="signal-mark ${trendClass}">${icon(change !== null && change > 0 ? 'arrowUp' : 'leaf', 30)}</div><strong>${change === null ? 'Baseline forming' : `${Math.abs(change).toFixed(0)}% ${change <= 0 ? 'decrease' : 'increase'}`}</strong><p>${change === null ? 'A second reporting period will reveal your direction of travel.' : `Compared with your previous reporting period.`}</p></div>
@@ -1598,19 +1662,12 @@ function carbonDashboard() {
       </div>
       <div class="dashboard-planet-host" data-three-dashboard aria-label="Interactive carbon data planet"></div>
     </section>
-    <div class="carbon-stat-grid"><article><span class="stat-number">01</span><p>Largest source</p><strong>${esc(leading?.category || 'No data yet')}</strong><small>${leading && total ? `${(Number(leading.co2e_kg) / total * 100).toFixed(0)}% of measured emissions` : 'Analyze evidence to identify hotspots'}</small></article><article><span class="stat-number">02</span><p>Evidence status</p><strong>${count(data.analyzed_bills)} analyzed</strong><small>${count(data.pending_bills)} document${data.pending_bills === 1 ? '' : 's'} waiting</small></article><article><span class="stat-number">03</span><p>Carbon accounting</p><strong>${count(data.credits_used)} retired</strong><small>${count(state.balance?.balance)} credits available</small></article></div>
+    <div class="carbon-stat-grid"><article><p class="stat-label"><span class="stat-number" aria-hidden="true">01</span>Largest source</p><strong>${esc(leading?.category || 'No data yet')}</strong><small>${leading && total ? `${(Number(leading.co2e_kg) / total * 100).toFixed(0)}% of measured emissions` : 'Analyze evidence to identify hotspots'}</small></article><article><p class="stat-label"><span class="stat-number" aria-hidden="true">02</span>Evidence status</p><strong>${count(data.analyzed_bills)} analyzed</strong><small>${count(data.pending_bills)} document${data.pending_bills === 1 ? '' : 's'} waiting</small></article><article><p class="stat-label"><span class="stat-number" aria-hidden="true">03</span>Carbon accounting</p><strong>${count(data.credits_used)} retired</strong><small>${count(state.balance?.balance)} credits available</small></article></div>
     <div class="dashboard-columns carbon-dashboard-columns"><section class="surface-card carbon-action-card"><div class="card-heading"><div><span class="overline">NEXT BEST ACTIONS</span><h2>Keep your inventory moving</h2></div></div><button data-route="bills"><span class="action-number">01</span><span>${icon('upload', 19)}<b>Upload source evidence</b><small>Add a utility or operational PDF</small></span>${icon('chevron', 17)}</button><button data-route="emissions"><span class="action-number">02</span><span>${icon('cloud', 19)}<b>Review emissions</b><small>Explore sources, trends, and recommendations</small></span>${icon('chevron', 17)}</button>${admin() ? `<button data-route="purchase"><span class="action-number">03</span><span>${icon('leaf', 19)}<b>Manage carbon credits</b><small>Maintain cover for residual emissions</small></span>${icon('chevron', 17)}</button>` : ''}</section><section class="surface-card carbon-ledger-card"><div class="card-heading"><div><span class="overline">CARBON CREDIT LEDGER</span><h2>Recent accounting activity</h2></div><button data-route="activity">View all</button></div>${admin() ? activityRows(3) : '<div class="empty-state"><p>Your administrator manages the department credit ledger.</p></div>'}</section></div>`;
 }
 
 function aiCfoLanding() {
-  return `<div class="ai-cfo-launch">
-    <header class="ai-cfo-header"><div class="ai-cfo-wordmark"><i>✦</i> AI CFO</div><span>PRIVATE PREVIEW · COMING SOON</span><div class="ai-cfo-status"><i></i> Building quietly</div></header>
-    <main class="ai-cfo-main">
-      <div class="ai-cfo-copy"><span class="ai-cfo-kicker">✦ FINANCIAL INTELLIGENCE, REIMAGINED</span><h1>Know what your<br><em>money is telling you.</em></h1><p>A new financial copilot for operating teams—turning cash, spend, and runway into one sharp weekly point of view.</p><div class="ai-cfo-actions"><span class="ai-cfo-coming-soon">Coming soon</span><span>Early access opens shortly</span></div></div>
-      <section class="ai-cfo-preview" aria-label="AI CFO preview"><div class="ai-cfo-preview-top"><span>AI CFO / WEEKLY BRIEF</span><i></i><b>LIVE PREVIEW</b></div><div class="ai-cfo-number"><span>Available runway</span><strong>14.2 <small>months</small></strong><p>Up 1.8 months from last quarter</p></div><div class="ai-cfo-bars"><span style="--bar:78%"></span><span style="--bar:56%"></span><span style="--bar:88%"></span><span style="--bar:66%"></span><span style="--bar:92%"></span><span style="--bar:74%"></span></div><div class="ai-cfo-insight"><span>${icon('spark', 20)}</span><p><b>One useful signal</b>Your supplier costs are rising faster than revenue. Review the top three renewals this month.</p></div></section>
-    </main>
-    <footer>AI CFO · FINANCIAL CLARITY FOR THE NEXT DECISION</footer>
-  </div>`;
+  return cfoPreview(state.profile ? (dataOfficer() ? 'bills' : 'dashboard') : 'home');
 }
 
 function legalPage(type) {
@@ -1623,7 +1680,7 @@ function legalPage(type) {
     ['Information we collect', 'We collect account information such as your name, work email address, password hash, department details, and the information you choose to upload or enter in the workspace, including bills and carbon-accounting records.'],
     ['How we use it', 'We use this information to provide the Atmos workspace, maintain department access, generate reports, process requested credit activity, improve reliability, and send operational communications when configured.'],
     ['Documents and analysis', 'Bills and supporting documents remain associated with the department that uploaded them. When you request analysis, relevant document text may be sent to the configured analysis provider solely to produce the requested carbon estimate.'],
-    ['Sharing and security', 'We do not sell personal information. We share data only with service providers needed to operate enabled features, such as hosting, email delivery, payments, Google Drive imports, and AI analysis. We use reasonable technical and organisational safeguards, but no online service is completely secure.'],
+    ['Sharing and security', 'We do not sell personal information. We share data with service providers needed to operate enabled features, such as hosting, email delivery, payments, Google Drive imports, and AI analysis. A land-credit purchase request shares the buyer’s and seller’s account names and emails with each other so they can arrange settlement. We use reasonable technical and organisational safeguards, but no online service is completely secure.'],
     ['Your choices', 'You may ask to access, correct, or delete your account information by contacting the workspace administrator or the Atmos team. Your organisation is responsible for ensuring it has the right to upload and manage its workspace data.'],
   ] : [
     ['Using the service', 'You may use Atmos only for lawful business purposes and in accordance with your organisation’s authority. Keep account credentials confidential and notify us promptly of any suspected unauthorised access.'],
@@ -1645,13 +1702,101 @@ function carbonShell(body) {
     .replace('YOUR SPACE TO DO MORE', 'MEASURE · REDUCE · REPORT');
 }
 
+const marketPrice = (paise) => money({ currency: 'INR', price_cents: paise });
+function marketplaceBalanceText() {
+  if (state.marketBalance === null) return state.marketBalanceError ? 'Total balance unavailable' : 'Loading total balance…';
+  if (state.department && !state.balance) return 'Total balance unavailable';
+  const total = state.marketBalance.purchased_credits + (state.balance?.balance ?? 0);
+  return `${count(total)} ${total === 1 ? 'credit' : 'credits'}${state.marketBalanceError ? ' (last known balance)' : ''}`;
+}
+
+function marketplaceBalanceBreakdown() {
+  const prepaid = state.balance ? `${count(state.balance.balance)} prepaid workspace credits` : state.department ? 'Prepaid balance unavailable' : 'No prepaid workspace credits';
+  if (!state.marketBalance) return prepaid;
+  const { purchased_credits: purchased, awaiting_delivery: pending } = state.marketBalance;
+  return `${prepaid} · ${count(purchased)} marketplace ${purchased === 1 ? 'credit' : 'credits'} purchased${pending ? ` (${count(pending)} awaiting delivery)` : ''}`;
+}
+
+function marketplaceBalanceCard() {
+  if (!admin()) return '';
+  return `<section class="surface-card market-balance" aria-labelledby="market-balance-heading"><div><h2 id="market-balance-heading">Total credit balance</h2><p data-credit-breakdown>${marketplaceBalanceBreakdown()}</p><p>Only prepaid credits in your selected department can be spent on workspace analysis.</p></div><strong role="status" data-marketplace-balance>${marketplaceBalanceText()}</strong></section>`;
+}
+
+function walletAmountText(bucket) {
+  if (!state.sellerWallet) return state.sellerWalletError ? 'Unavailable' : 'Loading…';
+  return `${marketPrice(state.sellerWallet[bucket])}${state.sellerWalletError ? ' (last known)' : ''}`;
+}
+
+function sellerWalletCard() {
+  const testMode = state.market?.direct_test_checkout;
+  const buckets = testMode ? [['test_paise', 'Test payment balance']] : [
+    ['held_paise', 'Held for delivery'], ['pending_settlement_paise', 'Pending bank settlement'], ['settled_paise', 'Settled sales'],
+  ];
+  return `<section class="surface-card market-panel market-balance" aria-labelledby="seller-wallet-heading"><div><h2 id="seller-wallet-heading">Seller wallet</h2><p>${testMode ? 'Razorpay test payments only. This balance cannot be withdrawn.' : 'Gross payments tracked by Atmos. Razorpay settles funds to your linked bank account.'}</p></div><dl class="market-wallet-balances">${buckets.map(([bucket, label]) => `<div role="status"><dt>${label}</dt><dd data-wallet-balance="${bucket}">${walletAmountText(bucket)}</dd></div>`).join('')}</dl></section>`;
+}
+
+function marketplaceOrderActions(item, seller, disabled) {
+  const orderButton = (label, action, css = 'pill-button dark') => `<button class="${css}" data-action="market-order" data-operation="${action}" data-request-id="${item.id}" ${disabled}>${label}</button>`;
+  if (!item.order_status && item.status === 'pending' && seller) return `<div class="market-decision">
+    <button class="pill-button dark" data-action="market-resolve" data-decision="approve" data-listing-id="${item.listing.id}" data-request-id="${item.id}" ${disabled}>Approve and reserve</button>
+    <button class="subtle-button" data-action="market-resolve" data-decision="declined" data-listing-id="${item.listing.id}" data-request-id="${item.id}" ${disabled}>Decline request</button></div>`;
+  if (item.order_status === 'awaiting_payment' && !seller) return `<div class="market-decision">${orderButton(`Pay ${marketPrice(item.amount_paise)}${item.test_payment ? ' (test)' : ''}`, 'pay')}${orderButton('Check payment status', 'sync-payment', 'subtle-button')}</div>`;
+  if (item.order_status === 'paid' && seller) return `<form data-form="market-delivery" data-request-id="${item.id}"><p>Transfer the paid credits to the buyer in the issuing registry, then enter the transaction reference.</p>${field('Registry transfer reference', 'reference', 'text', `maxlength="160" value="${esc(state.marketplaceDeliveryDrafts[item.id])}"`)}<button class="pill-button dark" ${disabled}>Record registry transfer</button></form>`;
+  if (item.order_status === 'delivered' && !seller) return `<div class="market-decision">${orderButton('Confirm receipt and release settlement', 'confirm')}</div>`;
+  if (item.order_status === 'completed' && seller && !item.settled) return `<div class="market-decision">${orderButton('Check bank settlement', 'sync-settlement', 'subtle-button')}</div>`;
+  return '';
+}
+
+function sellerShell(body) {
+  return `<div class="seller-workspace"><header class="seller-header"><a href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><p><strong>${esc(state.profile.name)}</strong><span>Landowner Seller</span></p><button class="subtle-button" data-action="logout" ${state.busy ? 'disabled' : ''}>Sign out</button></header><main>${toast()}${body}</main></div>`;
+}
+
+function marketplacePage() {
+  const seller = landownerSeller();
+  const disabled = state.busy ? 'disabled' : '';
+  const draft = state.marketDraft;
+  const publish = `<section class="surface-card market-panel" aria-labelledby="publish-heading"><h2 id="publish-heading">List credits for sale</h2><p>Enter the portion you want to sell, not the project’s total issuance.</p><form data-form="market-listing">
+    ${field('Project name', 'project', 'text', `maxlength="160" value="${esc(draft.project)}"`)}
+    ${field('Region', 'region', 'text', `maxlength="120" value="${esc(draft.region)}" placeholder="State or province, country"`)}
+    ${field('Registry and project or issuance ID', 'registry_reference', 'text', `maxlength="160" value="${esc(draft.registry_reference)}"`)}
+    <div class="market-fields">${field('Credits to list', 'quantity', 'number', `min="1" max="1000000" step="1" value="${esc(draft.quantity)}"`)}${field('Price per credit (₹)', 'price', 'number', `min="0.01" max="1000000" step="0.01" value="${esc(draft.price)}"`)}</div>
+    <label class="market-consent"><input type="checkbox" name="authorized_to_sell" required ${draft.authorized_to_sell ? 'checked' : ''}><span>I have the right to sell these issued credits, and they are not already committed elsewhere.</span></label>
+    <p class="market-note">Your name and account email are shared with buyers who request credits from this listing.</p>
+    <button class="pill-button dark" ${disabled}>Publish listing</button></form></section>`;
+  const requests = state.market?.requests || [];
+  const pendingListings = new Set(requests.filter((item) => item.status === 'pending').map((item) => item.listing.id));
+  const listings = state.market?.listings || [];
+  const loading = !state.market && !state.marketError;
+  const statusLabels = { pending: 'Awaiting seller approval', sold: 'Purchased', declined: 'Declined', cancelled: 'No longer available', awaiting_payment: 'Reserved · awaiting payment', paid: 'Paid · awaiting registry transfer', delivered: 'Awaiting buyer confirmation', completed: 'Delivery confirmed', test_completed: 'Purchased', refunded: 'Refunded', review: 'Payment under review' };
+  return `<section class="market-page"><header class="market-heading"><div><h1>${seller ? 'Sell land carbon credits' : 'Land credit marketplace'}</h1><p>${seller ? 'Offer part of an issued credit holding and manage purchase requests.' : 'Browse land project listings and request the quantity you need.'}</p></div><button class="subtle-button" data-action="market-refresh" ${disabled}>${icon('refresh', 16)} Refresh</button></header>
+    <p class="market-disclosure">${state.market?.direct_test_checkout ? 'Razorpay test mode: approved requests can be paid using test payment details. No money moves and no registry credits are transferred.' : 'Check ownership and credit status in the issuing registry before paying. Razorpay collects payment and holds seller settlement until the buyer confirms delivery. The credit transfer itself happens in the registry.'}</p>
+    ${seller ? sellerWalletCard() : marketplaceBalanceCard()}
+    ${state.marketError ? `<p class="market-error" role="alert">Could not load the marketplace: ${esc(state.marketError)}</p>` : ''}
+    <div class="market-layout${seller ? ' market-layout-seller' : ''}">${seller ? publish : ''}<section class="surface-card market-panel" aria-labelledby="market-listings-heading"><h2 id="market-listings-heading">${seller ? 'Your listings' : 'Available listings'}</h2>
+    ${loading ? '<p role="status">Loading listings…</p>' : listings.map((listing) => `<article class="market-row"><div class="market-row-title"><h3>${esc(listing.project)}</h3><strong>${marketPrice(listing.price_paise)} / credit</strong></div><p>${esc(listing.region)}</p><p>Registry reference: ${esc(listing.registry_reference)}</p>
+      <p><strong>${listing.withdrawn ? 'Withdrawn' : listing.available ? `${count(listing.available)} available${seller ? ` of ${count(listing.quantity)} listed` : ''}` : 'None available'}</strong></p>
+      ${seller ? (!listing.withdrawn && listing.available ? `<button class="subtle-button" data-action="market-withdraw" data-listing-id="${listing.id}" ${disabled}>Withdraw listing</button>` : '') : pendingListings.has(listing.id) ? '<p>Purchase request pending.</p>' : `<form class="market-request-form" data-form="market-request" data-listing-id="${listing.id}">${field(`Credits to request`, 'quantity', 'number', `min="1" max="${listing.available}" step="1" value="${esc(state.marketQuantities[listing.id] ?? 1)}"`)}<button class="pill-button dark" ${disabled}>Request credits</button><p class="market-note">Requesting shares your name and account email with the seller. It does not reserve credits or charge you.</p></form>`}</article>`).join('') || (state.market ? `<p>${seller ? 'No listings yet. Publish a listing to start taking requests.' : 'No land credits are listed for sale right now.'}</p>` : '')}</section></div>
+    <section class="surface-card market-panel market-requests" aria-labelledby="market-requests-heading"><h2 id="market-requests-heading">${seller ? 'Incoming purchase requests' : 'Your purchase requests'}</h2>
+    ${seller ? `<p>Approving reserves credits at the listed price and lets the buyer pay.${state.market?.direct_test_checkout ? ' Verified test payments update your test wallet.' : ' Wait for verified payment before transferring them in the registry.'}</p>` : ''}
+    ${loading ? '<p role="status">Loading purchase requests…</p>' : requests.map((item) => `<article class="market-row"><div class="market-row-title"><h3>${esc(item.listing.project)}</h3><span class="market-status">${statusLabels[item.order_status || item.status]}</span></div><p>${count(item.quantity)} credits at ${marketPrice(item.listing.price_paise)} each${item.amount_paise != null ? ` · ${marketPrice(item.amount_paise)} total` : ''}</p><p>${seller ? 'Buyer' : 'Seller'}: ${esc(item.contact_name)} (<a href="mailto:${esc(encodeURIComponent(item.contact_email).replace('%40', '@'))}">${esc(item.contact_email)}</a>)</p>
+      ${item.transfer_reference ? `<p>Registry transfer: <strong>${esc(item.transfer_reference)}</strong></p>` : ''}
+      ${marketplaceOrderActions(item, seller, disabled)}</article>`).join('') || (state.market ? '<p>No purchase requests yet.</p>' : '')}</section>
+  </section>`;
+}
+
+let renderCleanups = [];
+
 function render() {
+  renderCleanups.forEach((cleanup) => cleanup());
+  renderCleanups = [];
   // Remove a legacy hero annotation that may survive a Vite hot-module update.
   // The current hero intentionally contains no copy over the Earth artwork.
   document.querySelectorAll('.hero-visual-caption').forEach((element) => element.remove());
   if (state.loading) { app.innerHTML = '<div class="loading-screen">✳ <span>atmos.</span></div>'; return; }
   if (nav.some(([key]) => key === state.route) && !state.profile) { navigate('login'); return; }
+  if (landownerSeller() && nav.some(([key]) => key === state.route) && state.route !== 'marketplace') { navigate('marketplace'); return; }
   if (dataOfficer() && nav.some(([key]) => key === state.route) && state.route !== 'bills') { navigate('bills'); return; }
+  if (state.route === 'marketplace' && !(admin() || landownerSeller())) { navigate(complianceManager() ? 'emissions' : 'dashboard'); return; }
   const content = {
     home: carbonLanding,
     'ai-cfo': aiCfoLanding,
@@ -1661,13 +1806,22 @@ function render() {
     register: carbonAuth,
     dashboard: carbonDashboard,
     purchase,
+    marketplace: marketplacePage,
     bills: admin() || dataOfficer() ? bills : dashboard,
     emissions: admin() || complianceManager() ? emissions : dashboard,
+    forecast: () => {
+      const department = forecastDepartment();
+      const result = state.forecast?.department === department ? state.forecast : null;
+      return forecastPage({ ...result, horizon: state.forecastHorizon, loading: Boolean(department && (!result || result.loading)),
+        noDepartment: !department, department: state.departments.find((item) => String(item.id) === department)?.name,
+        admin: admin(), esc });
+    },
     activity,
     team: admin() ? team : dashboard,
     departments: admin() ? departments : dashboard,
   }[state.route]();
-  app.innerHTML = state.profile && !['home', 'login', 'register', 'ai-cfo', 'privacy', 'terms'].includes(state.route) ? carbonShell(content) : `${content}${toast()}`;
+  app.innerHTML = state.profile && !['home', 'login', 'register', 'ai-cfo', 'privacy', 'terms'].includes(state.route) ? (landownerSeller() ? sellerShell(content) : carbonShell(content)) : `${content}${toast()}`;
+  if (state.route === 'ai-cfo') setCfoScenario(app, 1);
    enhanceMotion(app);
    if (state.route === 'home') {
 
@@ -1722,6 +1876,7 @@ function render() {
     );
 
     revealItems.forEach(el => observer.observe(el));
+    renderCleanups.push(() => observer.disconnect());
 
    } else {
 
@@ -1730,12 +1885,27 @@ function render() {
    }
 
    const threePlanet = app.querySelector('[data-three-planet]');
-   const dashboardPlanet = app.querySelector('[data-three-dashboard]');
-    if (threePlanet) mountThreePlanet(threePlanet, { paused: false });
-    else if (dashboardPlanet) mountThreePlanet(dashboardPlanet, { paused: false, variant: 'dashboard' });
-    mountForestScene(app.querySelector('[data-ambient-forest]'));
-    mountScrollForest(app.querySelector('.forest-journey'));
-    mountCreditsLedger(app.querySelector('.carbon-credits-section'));
+    const ambientForest = app.querySelector('[data-ambient-forest]');
+    const scrollForest = app.querySelector('.forest-journey');
+    const creditsLedger = app.querySelector('.carbon-credits-section');
+    renderCleanups.push(
+      mountSceneNear(threePlanet, async () => {
+        const { mountThreePlanet } = await import('./three-planet.js');
+        return () => mountThreePlanet(threePlanet);
+      }),
+      mountSceneNear(ambientForest, async () => {
+        const { mountForestScene } = await import('./three-planet.js');
+        return () => mountForestScene(ambientForest);
+      }),
+      mountSceneNear(scrollForest?.querySelector('[data-forest-canvas]'), async () => {
+        const { mountScrollForest } = await import('./scroll-forest.js');
+        return () => mountScrollForest(scrollForest);
+      }),
+      mountSceneNear(creditsLedger?.querySelector('[data-credits-ledger]'), async () => {
+        const { mountCreditsLedger } = await import('./credits-ledger-3d.js');
+        return () => mountCreditsLedger(creditsLedger);
+      }),
+    );
     const leafCascade = app.querySelector('.landing-leaf-cascade');
     const forestJourney = app.querySelector('.forest-journey');
     if (leafCascade && forestJourney) {
@@ -1747,6 +1917,7 @@ function render() {
       };
       placeLeafCascade();
       window.addEventListener('resize', placeLeafCascade, { passive: true });
+      renderCleanups.push(() => window.removeEventListener('resize', placeLeafCascade));
     }
    const globeStage = app.querySelector('[data-globe-stage]');
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -1781,11 +1952,7 @@ window.addEventListener('hashchange', () => {
   if (['how-it-works', 'pricing', 'why-atmos'].includes(location.hash.slice(1))) { state.mobileMenu = false; return; }
   const route = routeFromHash();
   if (state.route === route) return;
-  state.route = route;
-  state.selectedPlan = null;
-  state.mobileMenu = false;
-  render();
-  window.scrollTo(0, 0);
+  navigate(route);
 });
 function playNavigationTransition(origin, complete) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { complete(); return; }
@@ -1804,6 +1971,10 @@ function playNavigationTransition(origin, complete) {
 app.addEventListener('click', (event) => {
   const target = event.target.closest('[data-route], [data-scroll], [data-action], [data-select-plan]');
   if (!target || target.disabled) return;
+  if (target.dataset.action === 'cfo-scenario') {
+    setCfoScenario(target.closest('.cfo-teaser'), Number(target.dataset.scenario));
+    return;
+  }
   if (target.dataset.scroll) {
     event.preventDefault();
     const destination = document.getElementById(target.dataset.scroll);
@@ -1816,7 +1987,12 @@ app.addEventListener('click', (event) => {
     return;
   }
   if (target.dataset.action === 'close-support') state.supportOpen = false;
-  if (target.dataset.route) { event.preventDefault(); playNavigationTransition(target, () => navigate(target.dataset.route)); return; }
+  if (target.dataset.route) {
+    event.preventDefault();
+    if (target.dataset.route === 'register') state.signupRole = target.hasAttribute('data-seller-signup') ? 'landowner_seller' : 'admin';
+    playNavigationTransition(target, () => navigate(target.dataset.route));
+    return;
+  }
   if (target.dataset.selectPlan) { state.selectedPlan = target.dataset.selectPlan; render(); }
    if (target.dataset.action === 'menu') { state.mobileMenu = !state.mobileMenu; render(); }
   if (target.dataset.action === 'dismiss') { state.notice = null; render(); }
@@ -1842,6 +2018,46 @@ app.addEventListener('click', (event) => {
   if (target.dataset.action === 'reload-plans') { void loadPlans(); render(); }
   if (target.dataset.action === 'close-modal' && (target === event.target || target.classList.contains('modal-close'))) { state.selectedPlan = null; render(); }
   if (target.dataset.action === 'refresh') execute(async () => { state.plans = await api('/credits/plans', { token: '' }); await refresh(); }, 'Your workspace is up to date.');
+  if (target.dataset.action === 'forecast-retry') void loadForecast();
+  if (target.dataset.action === 'market-refresh') {
+    void loadMarketplace();
+    void loadMarketplaceBalance();
+  }
+  if (target.dataset.action === 'market-withdraw' && !state.busy && window.confirm('Withdraw this listing? Requests that you have not approved will be cancelled. Approved orders stay open.')) {
+    execute(async () => {
+      await api(`/marketplace/listings/${target.dataset.listingId}/withdraw`, { method: 'POST' });
+      await loadMarketplace();
+    }, 'Listing withdrawn.');
+  }
+  if (target.dataset.action === 'market-resolve' && !state.busy) {
+    const { listingId, requestId, decision } = target.dataset;
+    if (decision === 'approve' && !window.confirm('Reserve these credits for this buyer and create a Razorpay checkout?')) return;
+    execute(async () => {
+      await api(`/marketplace/listings/${listingId}/requests/${requestId}/${decision}`, { method: 'POST' });
+      await loadMarketplace();
+    }, decision === 'approve' ? 'Credits reserved. The buyer can now pay.' : 'Purchase request declined.');
+  }
+  if (target.dataset.action === 'market-order' && !state.busy) {
+    const { requestId, operation } = target.dataset;
+    const path = `/marketplace/orders/${requestId}`;
+    if (operation === 'confirm' && !window.confirm('Confirm only if the credits are in your registry account. This releases seller settlement. Continue?')) return;
+    execute(async () => {
+      if (operation === 'pay') {
+        const order = await api(`${path}/checkout`, { method: 'POST' });
+        const payment = await openRazorpayCheckout({ ...order, description: `${order.credits.toLocaleString()} marketplace land credits` });
+        try {
+          await api(`${path}/verify`, { method: 'POST', body: payment });
+        } catch (error) {
+          throw new Error(`${error.message}. Refresh this order before attempting another payment.`);
+        } finally {
+          await Promise.all([loadMarketplace(), loadMarketplaceBalance()]);
+        }
+      } else {
+        await api(`${path}/${operation}`, { method: 'POST' });
+        await Promise.all([loadMarketplace(), loadMarketplaceBalance()]);
+      }
+    }, ({ pay: 'Payment checked. See your marketplace order and balance for the latest status.', confirm: 'Delivery confirmed. Seller settlement is released.', 'sync-payment': 'Payment status refreshed.', 'sync-settlement': 'Settlement status refreshed.' })[operation]);
+  }
   if (target.dataset.action === 'logout') execute(async () => { await api('/auth/logout', { method: 'POST' }); clearSession(); navigate('home'); }, 'You’re signed out. See you soon!');
   if (target.dataset.action === 'confirm-purchase') execute(async () => {
     const order = await api('/admin/credits/purchases', { method: 'POST', body: { plan: state.selectedPlan, department_id: Number(state.department) } });
@@ -1859,14 +2075,15 @@ app.addEventListener('click', (event) => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
-  if (target.dataset.action === 'google-drive') execute(async () => {
-    const file = await chooseGoogleDrivePdf();
-    const body = new FormData();
-    body.append('file', file);
-    if (admin()) body.append('department_id', state.department);
-    await api('/bills', { method: 'POST', body });
-    await refresh();
-  }, 'Your Google Drive PDF has been stored.');
+  if (target.dataset.action === 'remove-member' && admin() && !state.busy) {
+    const member = state.users.find((person) => String(person.user_id) === target.dataset.userId);
+    if (member && canRemoveMember(member) && window.confirm(`Remove ${member.name} from this department? They will lose access, but their uploaded bills will stay.`)) {
+      execute(async () => {
+        await api(`/admin/users/${member.user_id}?department_id=${encodeURIComponent(state.department)}`, { method: 'DELETE' });
+        state.users = state.users.filter((person) => person.user_id !== member.user_id);
+      }, `${member.name} no longer has access to this department.`);
+    }
+  }
   if (target.dataset.action === 'download-report') execute(async () => {
     const query = admin() ? `?department_id=${encodeURIComponent(state.department)}` : '';
     const reportBlob = await api(`/reports/download${query}`, { responseType: 'blob', timeout: 120000 });
@@ -1891,6 +2108,16 @@ app.addEventListener('click', (event) => {
   }, 'Bill analysis is complete. Your emissions dashboard is updated.');
 });
 app.addEventListener('change', (event) => {
+  const billForm = event.target.closest('form[data-form="bill"]');
+  if (billForm && event.target.name === 'file') {
+    const file = event.target.files[0];
+    if (!file) return;
+    const error = billFileError(file);
+    state.billFile = error ? null : file;
+    if (error) event.target.value = '';
+    billForm.querySelector('#bill-file-status').textContent = error || `Selected: ${file.name} · ${fileSize(file.size)}`;
+    billForm.querySelector('button[type="submit"]').disabled = Boolean(error) || state.busy;
+  }
   if (event.target.name === 'from_department_id') {
     const destination = app.querySelector('[name="to_department_id"]');
     if (destination?.value === event.target.value) {
@@ -1898,12 +2125,24 @@ app.addEventListener('change', (event) => {
     }
   }
   if (event.target.id === 'department-select') {
+    state.billFile = null;
     state.department = event.target.value;
-    execute(refresh);
+    execute(async () => { await refresh(); if (state.route === 'forecast') await loadForecast(); });
+  }
+  if (event.target.id === 'forecast-horizon') {
+    state.forecastHorizon = Number(event.target.value);
+    void loadForecast();
   }
 });
 app.addEventListener('input', (event) => {
   if (event.target.matches('[data-support-input]')) state.supportDraft = event.target.value;
+  const listingForm = event.target.closest('form[data-form="market-listing"]');
+  if (listingForm) state.marketDraft = Object.fromEntries(new FormData(listingForm));
+  const deliveryForm = event.target.closest('form[data-form="market-delivery"]');
+  if (deliveryForm) state.marketplaceDeliveryDrafts[deliveryForm.dataset.requestId] = event.target.value;
+  const requestForm = event.target.closest('form[data-form="market-request"]');
+  if (requestForm) state.marketQuantities[requestForm.dataset.listingId] = event.target.value;
+  if (event.target.matches('form[data-form="register"] select[name="role"]')) state.signupRole = event.target.value;
   const form = event.target.closest('form[data-form="login"], form[data-form="register"]');
   if (form) {
     state.authMood = form.checkValidity() ? 'happy' : 'neutral';
@@ -1921,6 +2160,25 @@ app.addEventListener('keydown', (event) => {
 app.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
+  if (form.dataset.form === 'bill') {
+    const file = state.billFile;
+    if (state.busy || !file || billFileError(file)) return;
+    state.billUploading = true;
+    execute(async () => {
+      try {
+        const body = new FormData();
+        body.append('file', file);
+        if (admin()) body.append('department_id', state.department);
+        const stored = await api('/bills', { method: 'POST', body, timeout: 120000 });
+        state.billFile = null;
+        state.bills = [stored, ...state.bills];
+        await refresh();
+      } finally {
+        state.billUploading = false;
+      }
+    }, `${file.name} was added to Stored bills.`);
+    return;
+  }
   if ((form.dataset.form === 'login' || form.dataset.form === 'register') && !form.checkValidity()) {
     state.authMood = 'sad';
     form.reportValidity();
@@ -1930,6 +2188,34 @@ app.addEventListener('submit', (event) => {
     return;
   }
   const values = Object.fromEntries(new FormData(form));
+  if (form.dataset.form === 'market-delivery') {
+    const { requestId } = form.dataset;
+    execute(async () => {
+      await api(`/marketplace/orders/${requestId}/delivery`, { method: 'POST', body: { reference: values.reference } });
+      delete state.marketplaceDeliveryDrafts[requestId];
+      await loadMarketplace();
+    }, 'Registry transfer recorded. The buyer can now confirm receipt.');
+    return;
+  }
+  if (form.dataset.form === 'market-listing' || form.dataset.form === 'market-request') {
+    const publishing = form.dataset.form === 'market-listing';
+    const listingId = form.dataset.listingId;
+    execute(async () => {
+      const body = { quantity: Number(values.quantity) };
+      if (publishing) {
+        await api('/marketplace/listings', { method: 'POST', body: {
+          ...body, project: values.project, region: values.region, registry_reference: values.registry_reference,
+          price_paise: Math.round(Number(values.price) * 100), authorized_to_sell: Boolean(values.authorized_to_sell),
+        } });
+        state.marketDraft = {};
+      } else {
+        await api(`/marketplace/listings/${listingId}/requests`, { method: 'POST', body });
+        delete state.marketQuantities[listingId];
+      }
+      await loadMarketplace();
+    }, publishing ? 'Listing published.' : 'Purchase request sent. Contact the seller to arrange settlement.');
+    return;
+  }
   if (form.dataset.form === 'login' || form.dataset.form === 'register') {
     state.authMood = 'jump';
     const earth = app.querySelector('.auth-earth');
@@ -1946,7 +2232,7 @@ app.addEventListener('submit', (event) => {
         state.token = access_token;
         sessionStorage.setItem('atmos.token', access_token);
         await refresh();
-        navigate(dataOfficer() ? 'bills' : complianceManager() ? 'emissions' : 'dashboard');
+        navigate(landownerSeller() ? 'marketplace' : dataOfficer() ? 'bills' : complianceManager() ? 'emissions' : 'dashboard');
         break;
       }
       case 'user':
@@ -1966,25 +2252,13 @@ app.addEventListener('submit', (event) => {
         } });
         await refresh();
         break;
-      case 'bill': {
-        const file = form.elements.file.files[0];
-        if (!file || !file.name.toLowerCase().endsWith('.pdf')) throw new Error('Choose a PDF bill to upload.');
-        if (file.size > 10 * 1024 * 1024) throw new Error('PDF bills must be 10 MB or smaller.');
-        const body = new FormData();
-        body.append('file', file);
-        if (admin()) body.append('department_id', state.department);
-        await api('/bills', { method: 'POST', body });
-        await refresh();
-        break;
-      }
     }
-  }, form.dataset.form === 'user' ? 'Your new teammate can now log in.' : form.dataset.form === 'department' ? 'Your new department is ready.' : form.dataset.form === 'transfer' ? 'Credits shared between your departments.' : form.dataset.form === 'bill' ? 'Your PDF bill has been stored.' : null);
+  }, form.dataset.form === 'user' ? 'Your new teammate can now log in.' : form.dataset.form === 'department' ? 'Your new department is ready.' : form.dataset.form === 'transfer' ? 'Credits shared between your departments.' : null);
 });
 
 render();
 (async () => {
   try {
-    await loadPlans();
     if (state.token) {
       try { await refresh(); } catch (error) { if (error.status === 401) clearSession(); else throw error; }
       if (dataOfficer() && nav.some(([key]) => key === state.route) && state.route !== 'bills') {
@@ -1995,15 +2269,23 @@ render();
   } catch (error) {
     state.notice = { type: 'error', text: error.message };
   } finally {
+    const wasMarketplace = state.route === 'marketplace';
     state.loading = false;
     render();
+    if (wasMarketplace && state.route === 'marketplace') void loadMarketplace();
+    if (state.route === 'forecast') void loadForecast();
   }
 })();
 
 setInterval(async () => {
-  if (!admin() || !state.token || !state.department || state.busy || document.hidden) return;
+  if (state.route === 'marketplace' && state.token && !state.busy && !document.hidden && !document.activeElement?.closest('form')) void loadMarketplace({ quiet: true });
+  if (!admin() || !state.token || state.busy || document.hidden) return;
+  if (marketplaceBalanceRoutes.includes(state.route)) void loadMarketplaceBalance();
+  if (!state.department) return;
+  const { token, department } = state;
   try {
-    const balance = await api(`/credits/balance?department_id=${encodeURIComponent(state.department)}`);
+    const balance = await api(`/credits/balance?department_id=${encodeURIComponent(department)}`);
+    if (state.token !== token || state.department !== department) return;
     if (balance.balance !== state.balance?.balance) {
       state.balance = balance;
       render();

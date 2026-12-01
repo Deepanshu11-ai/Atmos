@@ -11,11 +11,14 @@ from sqlalchemy.orm import Session
 from app.auth import accessible_department, get_current_session
 from app.database import Bill, CreditAccount, CreditPurchase, CreditTransaction, Department, EmissionAnalysis, User, UserSession, get_db
 from app.mail import send_email
+from app.report_email import report_email_bodies
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
 def report_department(db: Session, user: User, requested: int | None) -> Department:
+    if user.role == "landowner_seller":
+        raise HTTPException(403, "Landowner Seller accounts do not have department reports")
     department_id = requested or user.department_id
     if department_id is None:
         raise HTTPException(status_code=400, detail="Create a department before generating a report")
@@ -168,7 +171,11 @@ def email_report(department_id: int | None = Query(default=None, gt=0), db: Sess
     user = current[0]
     department = report_department(db, user, department_id)
     summary, document, filename = report_data(db, department)
-    delivered = send_email(user.email, f"Atmos report for {department.name}", f"Hi {user.name},\n\nYour Atmos department report is attached. It includes credit usage, bill analysis, and verified payment activity.\n\nCurrent balance: {summary['credit_balance']:,} credits\nEstimated emissions: {summary['total_co2e_kg']:,.2f} kg CO2e\n\n— The Atmos team", (filename, document, "application/pdf"))
+    text_body, html_body = report_email_bodies(user.name, department.name, summary["credit_balance"], summary["total_co2e_kg"])
+    delivered = send_email(
+        user.email, f"Atmos report for {department.name}", text_body,
+        (filename, document, "application/pdf"), html_body=html_body,
+    )
     if not delivered:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="Report created, but email could not be sent. Configure SMTP and try again.")
     return {"delivered": True, "recipient": user.email, "filename": filename, "summary": summary}

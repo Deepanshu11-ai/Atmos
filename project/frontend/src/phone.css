@@ -1,0 +1,63 @@
+@media (max-width: 760px) {
+  /* Perspective creates a containing block for fixed descendants, including the bottom nav. */
+  .workspace .app-main { perspective: none; }
+  .workspace .app-sidebar, .workspace .header-greeting, .workspace .header-avatar { display: none; }
+  .workspace .mobile-app-logo { display: block; }
+  .workspace .mobile-app-logo .logo { font-size: 22px; }
+  .workspace .mobile-app-logo .logo-symbol { font-size: 28px; }
+
+  .workspace .app-header {
+    height: auto !important;
+    min-height: 68px;
+    padding: .5rem clamp(.75rem, 4vw, 1.25rem);
+  }
+
+  .workspace .mobile-app-logo, .workspace .header-signout { flex: none; }
+  .workspace .header-tools, .workspace .workspace-selector, .workspace .select-wrap { min-width: 0; }
+  .workspace .header-tools { justify-content: flex-end; }
+  .workspace .workspace-selector select {
+    width: 100%;
+    min-width: 0;
+    max-width: 15rem;
+    min-height: 44px;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+  }
+  .workspace .header-signout { min-width: 44px; min-height: 44px; }
+
+  .workspace .bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    display: flex;
+    align-items: stretch;
+    justify-content: safe center;
+    padding: 6px 4px max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid #c4d4c4;
+    background: #f8fcf6;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+  .workspace .bottom-nav button {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 3.625rem;
+    min-height: 44px;
+    padding: 5px 4px;
+    border: 0;
+    background: transparent;
+    font-size: .6875rem;
+    color: #43614d;
+  }
+  .workspace .bottom-nav button.active { color: #163927; background: #e4f2df; border-radius: .4rem; }
+  .workspace .bottom-nav button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
+  .workspace .support-assistant { right: .75rem; bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+  .workspace .support-launcher { min-width: 44px; min-height: 44px; justify-content: center; padding: 0; }
+  .workspace .support-launcher span { display: none; }
+  .workspace .support-panel { bottom: 3.25rem; max-height: calc(100dvh - 9rem - env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+}

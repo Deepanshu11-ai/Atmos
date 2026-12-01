@@ -1,9 +1,5 @@
-# JSX entry correction
+# Frontend entry point
 
-- The Vite entry point is now `src/main.jsx` (React JSX).
-- React/React DOM dependencies are added.
-- The former imperative renderer is retained as `src/legacy-app.js` to preserve existing API, routing, authentication and forms while migration proceeds.
-- `index.html` now mounts React at `#root`.
+`src/main.js` loads the styles and the existing `src/legacy-app.js` renderer directly into `#app`. The previous React wrapper only created that container and delayed loading the renderer, so React is no longer on the startup path.
 
-Install dependencies using `npm install`, then run `npm run dev`.
-This is a React entry and mounting layer, not a complete component-by-component rewrite of the legacy UI yet.
+Install dependencies using `npm ci`, then run `npm run dev`.

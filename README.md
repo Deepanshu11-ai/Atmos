@@ -176,7 +176,9 @@ cd project
 docker compose up --build
 ```
 
-Open [http://localhost:8000](http://localhost:8000).
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000).
+
+To share the local app over HTTPS, follow the **[ngrok demo guide](project/README.md#share-a-demo-with-ngrok)**.
 
 For local frontend development, environment variables, API endpoints, testing, Google Drive setup, Azure AI Foundry configuration, payment setup, and Render deployment, read the **[technical project guide](project/README.md)**.
 

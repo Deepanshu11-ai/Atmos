@@ -1,0 +1,49 @@
+.forecast-page { max-width: 72rem; margin-inline: auto; color: #163927; }
+.forecast-heading, .forecast-summary { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 1rem; }
+.forecast-heading { margin-bottom: 1.7rem; }
+.forecast-heading h1 { margin: 0 0 .35rem; font-size: clamp(2rem, 5vw, 3.8rem); line-height: 1; letter-spacing: -.055em; }
+.forecast-heading p, .forecast-summary p { margin: 0; color: #43614d; }
+.forecast-horizon { display: grid; gap: .3rem; font-size: .875rem; font-weight: 650; }
+.forecast-horizon select { min-height: 44px; min-width: 9.5rem; border: 1px solid #94ad95; border-radius: .45rem; padding: .45rem .65rem; color: #163927; background: #f7fbf3; }
+.forecast-summary { margin: 0 0 1.15rem; padding: 1rem 0; border-top: 1px solid #c4d4c4; }
+.forecast-summary strong { display: block; font-size: clamp(2rem, 4.6vw, 3.3rem); line-height: 1.1; letter-spacing: -.045em; }
+.forecast-summary small { font-size: .43em; letter-spacing: normal; }
+.forecast-notice, .forecast-warning { padding: 1.15rem; margin-bottom: 1rem; background: #edf3e7; border-left: 3px solid #769777; }
+.forecast-notice h2 { margin: 0; font-size: 1.25rem; }
+.forecast-notice p { margin: .4rem 0 .75rem; max-width: 62ch; }
+.forecast-demo { color: #644615; margin: 0 0 .85rem; font-size: .85rem; }
+.forecast-chart { margin: 0; padding: clamp(1rem, 3vw, 2rem); border-radius: .85rem; background: #173b2c; color: #f3f8ef; }
+.forecast-chart figcaption { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; }
+.forecast-chart h2 { margin: 0; font-size: clamp(1.1rem, 3vw, 1.5rem); }
+.forecast-legend { display: flex; flex-wrap: wrap; gap: .55rem 1.25rem; margin: .65rem 0 1.25rem; font-size: .82rem; }
+.forecast-legend span { display: inline-flex; gap: .4rem; align-items: center; }
+.forecast-legend i { width: .72rem; height: .72rem; background: #9cd5ab; }
+.forecast-legend span:nth-child(2) i, .forecast-column.projected .forecast-bar { background: repeating-linear-gradient(135deg, #e4c88a 0 3px, transparent 3px 6px); border: 1px solid #e4c88a; }
+.forecast-chart-grid { display: grid; grid-template-columns: repeat(var(--forecast-columns), minmax(0, 1fr)); }
+.forecast-chart-group { display: contents; }
+.forecast-group-label { display: none; }
+.forecast-bar-zone { height: clamp(7rem, 23vw, 16rem); display: flex; align-items: end; justify-content: center; border-bottom: 1px solid #7c9b86; background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), #48705a  calc(25% - 1px) 25%); }
+.forecast-bar { display: block; width: 60%; max-width: 3.25rem; height: var(--bar-height); background: #9cd5ab; border-radius: .22rem .22rem 0 0; }
+.forecast-column.boundary { border-left: 1px dashed #dcd3b5; }
+.forecast-month { display: block; text-align: center; margin-top: .4rem; font-size: clamp(.58rem, 1.5vw, .85rem); }
+.forecast-values { margin-top: 1.1rem; border-top: 1px solid #5a7f67; padding-top: .75rem; }
+.forecast-values summary { width: fit-content; cursor: pointer; font-weight: 650; }
+.forecast-values table { width: 100%; border-collapse: collapse; text-align: left; margin-top: .65rem; font-size: .86rem; }
+.forecast-values th, .forecast-values td { padding: .45rem .3rem; border-bottom: 1px solid #5a7f67; }
+.forecast-values th:last-child, .forecast-values td:last-child { text-align: right; }
+.forecast-footnote { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .55rem 1rem; padding-top: .85rem; color: #43614d; font-size: .82rem; overflow-wrap: anywhere; }
+.forecast-footnote p { margin: 0; max-width: 65ch; }
+.forecast-page :is(button, select, summary):focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+@media (max-width: 540px) {
+  .forecast-heading { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 1.15rem; }
+  .forecast-heading p, .forecast-summary strong { overflow-wrap: anywhere; }
+  .forecast-horizon select { width: 100%; font-size: 1rem; }
+  .forecast-chart-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .forecast-chart-group { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .forecast-group-label { display: block; grid-column: 1 / -1; margin-bottom: .4rem; font-size: .75rem; font-weight: 650; }
+  .forecast-column.boundary { border-left: 0; }
+  .forecast-bar-zone { height: 5rem; }
+  .forecast-month { font-size: .69rem; }
+  .forecast-values summary { min-height: 44px; padding-block: .65rem; }
+  .forecast-values th, .forecast-values td { overflow-wrap: anywhere; }
+}

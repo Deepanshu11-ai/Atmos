@@ -120,7 +120,8 @@
 .carbon-stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 18px; border: 1px solid #dde1d7; background: white; }
 .carbon-stat-grid article { position: relative; min-height: 145px; padding: 24px 28px; border-right: 1px solid #e1e4db; }
 .carbon-stat-grid article:last-child { border: 0; }
-.stat-number { position: absolute; top: 20px; right: 22px; color: #819080; font: italic 500 11px 'Newsreader', serif; }
+.carbon-stat-grid .stat-label { display: flex; align-items: center; gap: 9px; }
+.stat-number { flex: none; }
 .carbon-stat-grid p { margin-bottom: 22px; color: #708076; font-size: 8px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
 .carbon-stat-grid strong { display: block; margin-bottom: 4px; color: var(--forest); font-size: 19px; }
 .carbon-stat-grid small { color: #859089; font-size: 9px; }

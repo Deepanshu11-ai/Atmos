@@ -1,18 +1,13 @@
 import * as THREE from 'three';
-
-let activeScene;
-let activeForestScene;
+import { renderWhenVisible } from './scene-lifecycle.js';
+import dayTexture from './textures/earth-day.webp';
+import normalTexture from './textures/earth-normal.webp';
+import specularTexture from './textures/earth-specular.webp';
+import cloudTexture from './textures/earth-clouds.webp';
 
 const reduceMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 
-function disposeScene() {
-  if (!activeScene) return;
-  activeScene.dispose();
-  activeScene = undefined;
-}
-
 export function mountThreePlanet(host, { paused = false, variant = 'hero' } = {}) {
-  disposeScene();
   if (!host || !window.WebGLRenderingContext) return;
 
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' });
@@ -34,10 +29,13 @@ export function mountThreePlanet(host, { paused = false, variant = 'hero' } = {}
   const planet = new THREE.Group();
   scene.add(planet);
   const textureLoader = new THREE.TextureLoader();
-  const dayMap = textureLoader.load('/textures/earth-day.jpg');
-  const normalMap = textureLoader.load('/textures/earth-normal.jpg');
-  const specularMap = textureLoader.load('/textures/earth-specular.jpg');
-  const cloudMap = textureLoader.load('/textures/earth-clouds.png');
+  let disposed = false;
+  const dayMap = textureLoader.load(dayTexture, () => {
+    if (!disposed) host.classList.add('is-ready');
+  });
+  const normalMap = textureLoader.load(normalTexture);
+  const specularMap = textureLoader.load(specularTexture);
+  const cloudMap = textureLoader.load(cloudTexture);
   [dayMap, normalMap, specularMap, cloudMap].forEach((texture) => {
     texture.colorSpace = texture === dayMap || texture === cloudMap ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   });
@@ -185,11 +183,8 @@ export function mountThreePlanet(host, { paused = false, variant = 'hero' } = {}
   host.addEventListener('pointerleave', onPointerLeave);
   reduceMotionQuery?.addEventListener('change', onMotionPreference);
   resize();
-  host.classList.add('is-ready');
-
   const clock = new THREE.Clock();
-  let frame;
-  const render = () => {
+  const stop = renderWhenVisible(host, () => {
     const delta = Math.min(clock.getDelta(), 0.05);
     const shouldMove = !paused && !reducedMotion && !document.hidden;
     if (shouldMove) {
@@ -217,32 +212,28 @@ export function mountThreePlanet(host, { paused = false, variant = 'hero' } = {}
       planet.rotation.z += (targetX - planet.rotation.z) * 0.045;
     }
     renderer.render(scene, camera);
-    frame = requestAnimationFrame(render);
-  };
-  render();
+  });
 
-  activeScene = {
-    dispose() {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      host.removeEventListener('pointermove', onPointerMove);
-      host.removeEventListener('pointerleave', onPointerLeave);
-      reduceMotionQuery?.removeEventListener('change', onMotionPreference);
-      scene.traverse((object) => {
-        object.geometry?.dispose?.();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.filter(Boolean).forEach((material) => material.dispose?.());
-      });
-      renderer.dispose();
-      [dayMap, normalMap, specularMap, cloudMap].forEach((texture) => texture.dispose());
-      host.replaceChildren();
-    },
+  return () => {
+    disposed = true;
+    stop();
+    observer.disconnect();
+    host.removeEventListener('pointermove', onPointerMove);
+    host.removeEventListener('pointerleave', onPointerLeave);
+    reduceMotionQuery?.removeEventListener('change', onMotionPreference);
+    scene.traverse((object) => {
+      object.geometry?.dispose?.();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.filter(Boolean).forEach((material) => material.dispose?.());
+    });
+    renderer.dispose();
+    [dayMap, normalMap, specularMap, cloudMap].forEach((texture) => texture.dispose());
+    host.classList.remove('is-ready');
+    host.replaceChildren();
   };
 }
 
 export function mountForestScene(host) {
-  activeForestScene?.();
-  activeForestScene = undefined;
   if (!host || !window.WebGLRenderingContext) return;
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -278,7 +269,6 @@ export function mountForestScene(host) {
     tree.add(lower, upper);
     scene.add(tree);
   });
-  let frame;
   const clock = new THREE.Clock();
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const resize = () => {
@@ -291,15 +281,20 @@ export function mountForestScene(host) {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
-  const render = () => {
+  const stop = renderWhenVisible(host, () => {
     if (!reducedMotion && !document.hidden) {
       const time = clock.getElapsedTime();
       scene.rotation.y = Math.sin(time * .09) * .025;
       scene.position.y = Math.sin(time * .18) * .035;
     }
     renderer.render(scene, camera);
-    frame = requestAnimationFrame(render);
+  });
+  return () => {
+    stop();
+    observer.disconnect();
+    scene.traverse((object) => object.geometry?.dispose());
+    [ground.material, trunkMaterial, ...foliage].forEach((material) => material.dispose());
+    renderer.dispose();
+    host.replaceChildren();
   };
-  render();
-  activeForestScene = () => { cancelAnimationFrame(frame); observer.disconnect(); renderer.dispose(); host.replaceChildren(); };
 }

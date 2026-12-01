@@ -1,0 +1,165 @@
+/* Tablet widths cover the 10th-generation iPad at 820 × 1180 CSS pixels
+   in both orientations, without relying on device or browser detection. */
+@media (min-width: 761px) and (max-width: 1200px) {
+  .carbon-marketing .marketing-header .header-inner { padding-inline: 24px !important; }
+
+  .carbon-marketing .carbon-hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) !important;
+    gap: clamp(24px, 4vw, 48px) !important;
+    min-height: 0 !important;
+    padding-block: 48px !important;
+  }
+
+  .carbon-marketing .carbon-hero-copy h1 {
+    font-size: clamp(51px, 6.4vw, 76px) !important;
+  }
+
+  .carbon-marketing .hero-actions { flex-wrap: wrap; }
+
+  .carbon-marketing .carbon-hero-visual {
+    width: 100%;
+    height: clamp(350px, 42vw, 480px) !important;
+    margin-inline: 0;
+    transform: none;
+  }
+
+  .carbon-marketing .three-planet-host { inset-inline: -6% !important; }
+
+  .auth-experience {
+    grid-template-columns: minmax(0, 465px) minmax(320px, 355px);
+    gap: clamp(24px, 5vw, 58px);
+  }
+
+  .workspace .app-main { perspective: none; }
+  .workspace .app-header { padding-inline: 30px; }
+  .workspace .app-content { padding: 32px 30px 84px !important; }
+
+  .workspace .page-head { align-items: flex-start !important; }
+  .workspace .page-head:has(> .report-actions) { flex-direction: column; gap: 16px; }
+  .workspace .report-actions { justify-content: flex-start; margin-top: 0; }
+
+  .workspace .toast {
+    position: relative;
+    inset: auto;
+    max-width: min(100%, 640px);
+    width: fit-content;
+    overflow-wrap: anywhere;
+  }
+
+  .workspace .toast button { flex: none; }
+  .workspace .emission-stats,
+  .workspace .carbon-stat-grid,
+  .workspace .app-pricing { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  .workspace .analytics-grid,
+  .workspace .analytics-grid.lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  .workspace .emission-stats article,
+  .workspace .carbon-stat-grid article { min-width: 0; overflow-wrap: anywhere; }
+
+  .workspace .carbon-dashboard-hero {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) !important;
+  }
+
+  .workspace .carbon-dashboard-hero .dashboard-rings,
+  .workspace .carbon-dashboard-hero::after { display: none !important; }
+
+  .workspace .dashboard-footprint,
+  .workspace .dashboard-signal { padding: 30px; }
+}
+
+@media (min-width: 761px) and (max-width: 900px) {
+  .carbon-marketing .marketing-links {
+    position: static;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 22px !important;
+    box-shadow: none;
+  }
+
+  .carbon-marketing .marketing-links a { white-space: nowrap; }
+  .carbon-marketing .marketing-actions { margin-inline: 18px 0; }
+  .carbon-marketing .mobile-toggle { display: none; }
+
+  .workspace { --tablet-nav-space: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .workspace .app-sidebar,
+  .workspace .header-greeting { display: none; }
+
+  .workspace .mobile-app-logo { display: block; }
+  .workspace .app-header { height: auto !important; min-height: 72px; }
+  .workspace .app-content { padding-bottom: calc(var(--tablet-nav-space) + 78px) !important; }
+
+  .workspace .bottom-nav {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-evenly;
+    min-height: var(--tablet-nav-space);
+    padding: 7px 14px calc(7px + env(safe-area-inset-bottom, 0px));
+    background: #f8fcf6;
+    border-top: 1px solid var(--field-line);
+  }
+
+  .workspace .bottom-nav button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1 1 0;
+    gap: 4px;
+    max-width: 130px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px;
+    border: 0;
+    color: var(--field-ink-soft);
+    background: transparent;
+    font-size: 11px;
+    border-radius: 4px;
+  }
+
+  .workspace .bottom-nav button.active { color: var(--field-ink); background: #e4f2df; }
+  .workspace .support-assistant { right: 24px; bottom: calc(var(--tablet-nav-space) + 12px); }
+  .workspace .ai-cfo-gift { right: 124px; bottom: calc(var(--tablet-nav-space) + 12px); }
+
+  .workspace .analytics-grid,
+  .workspace .analytics-grid.lower,
+  .workspace .bill-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (min-width: 901px) and (max-width: 1200px) {
+  .workspace .app-sidebar { width: clamp(192px, 18vw, 220px) !important; padding-inline: 12px; }
+  .workspace .app-sidebar .app-logo { margin: 0 0 28px 6px !important; }
+  .workspace .sidebar-help { margin-top: 22px; }
+  .workspace .sidebar-profile { margin-top: auto; }
+
+  .workspace .bill-grid:not(.admin-bill-grid) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1200px) and (any-pointer: coarse) {
+  .carbon-marketing .marketing-links a,
+  .carbon-marketing .marketing-actions button,
+  .auth-layout-clean .text-action,
+  .workspace .header-signout,
+  .workspace .workspace-selector select,
+  .workspace .sidebar-profile button,
+  .workspace .report-actions button,
+  .workspace .support-launcher,
+  .workspace .support-panel header button,
+  .workspace .toast button { min-height: 44px; }
+
+  .workspace .sidebar-profile button,
+  .workspace .support-panel header button,
+  .workspace .toast button { min-width: 44px; }
+
+  .workspace .field input,
+  .workspace .field select,
+  .workspace .workspace-selector select,
+  .auth-layout-clean .field input { font-size: 16px; }
+}

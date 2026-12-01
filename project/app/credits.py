@@ -146,6 +146,8 @@ def credit_balance(
     db: Session = Depends(get_db),
 ) -> BalanceResponse:
     user, _ = current
+    if user.role == "landowner_seller":
+        raise HTTPException(403, "Landowner Seller accounts do not have workspace credits")
     target = department_id or user.department_id
     if target is None:
         raise HTTPException(status_code=400, detail="Create a department before viewing credits")
@@ -282,6 +284,8 @@ def spend_credits(
     db: Session = Depends(get_db),
 ) -> CreditTransaction:
     user, _ = current
+    if user.role == "landowner_seller":
+        raise HTTPException(403, "Landowner Seller accounts do not have workspace credits")
     if user.department_id is None:
         raise HTTPException(status_code=400, detail="Create a department before spending credits")
     account = locked_account(db, user.department_id)

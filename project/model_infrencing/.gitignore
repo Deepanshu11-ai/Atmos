@@ -1,0 +1,6 @@
+.ipynb_checkpoints/
+mlruns/
+mlartifacts/
+mlflow.db*
+data/
+train_forecast.executed.ipynb

@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
-from sqlalchemy import JSON, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, Uuid, create_engine, func, true
+from sqlalchemy import JSON, BigInteger, Boolean, CheckConstraint, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, Uuid, create_engine, func, true
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -28,10 +28,13 @@ class Department(Base):
     )
 
 
+USER_ROLE_CHECK = "role IN ('admin', 'employee', 'data_officer', 'compliance_manager', 'landowner_seller')"
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (CheckConstraint(
-        "role IN ('admin', 'employee', 'data_officer', 'compliance_manager')", name="ck_users_role"
+        USER_ROLE_CHECK, name="ck_users_role"
     ),)
 
     user_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -107,6 +110,57 @@ class CreditPurchase(Base):
     )
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     receipt_emailed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class LandCreditListing(Base):
+    __tablename__ = "land_credit_listings"
+    __table_args__ = (CheckConstraint(
+        "quantity > 0 AND available >= 0 AND available <= quantity AND price_paise > 0",
+        name="ck_land_credit_listing_amounts",
+    ),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    seller_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), index=True)
+    project: Mapped[str] = mapped_column(String(160))
+    region: Mapped[str] = mapped_column(String(120))
+    registry_reference: Mapped[str] = mapped_column(String(160))
+    quantity: Mapped[int] = mapped_column(Integer)
+    available: Mapped[int] = mapped_column(Integer)
+    price_paise: Mapped[int] = mapped_column(Integer)
+    withdrawn: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LandCreditRequest(Base):
+    __tablename__ = "land_credit_requests"
+    __table_args__ = (CheckConstraint(
+        "quantity > 0 AND status IN ('pending', 'declined', 'sold', 'cancelled')",
+        name="ck_land_credit_request_state",
+    ),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    listing_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("land_credit_listings.id"), index=True)
+    buyer_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), index=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(12), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LandCreditOrder(Base):
+    __tablename__ = "land_credit_orders"
+
+    request_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("land_credit_requests.id"), primary_key=True)
+    seller_id: Mapped[int] = mapped_column(ForeignKey("users.user_id"), index=True)
+    amount_paise: Mapped[int] = mapped_column(BigInteger)
+    linked_account: Mapped[str | None] = mapped_column(String(64))
+    razorpay_order_id: Mapped[str] = mapped_column(String(64), unique=True)
+    transfer_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    payment_id: Mapped[str | None] = mapped_column(String(64), unique=True)
+    transfer_reference: Mapped[str | None] = mapped_column(String(160))
+    status: Mapped[str] = mapped_column(String(24), default="awaiting_payment")
+    settled: Mapped[bool] = mapped_column(Boolean, default=False)
+    refunded_paise: Mapped[int] = mapped_column(BigInteger, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class Bill(Base):

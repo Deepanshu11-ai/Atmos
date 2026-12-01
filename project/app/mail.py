@@ -13,6 +13,8 @@ def send_email(
     subject: str,
     text: str,
     attachment: tuple[str, bytes, str] | None = None,
+    *,
+    html_body: str | None = None,
 ) -> bool:
     """Deliver an email when SMTP is configured; never interrupt product flows."""
     host = os.getenv("SMTP_HOST")
@@ -25,6 +27,8 @@ def send_email(
     message["To"] = recipient
     message["Subject"] = subject
     message.set_content(text)
+    if html_body is not None:
+        message.add_alternative(html_body, subtype="html")
     if attachment is not None:
         filename, content, media_type = attachment
         maintype, subtype = media_type.split("/", 1)

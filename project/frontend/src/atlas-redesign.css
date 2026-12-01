@@ -1353,6 +1353,71 @@ body, .carbon-marketing, .workspace, .auth-layout, .legal-page { background: lin
   line-height: .8 !important;
 }
 
+/* Landing parallax -------------------------------------------------------
+   Cursor movement is deliberately shallow; scroll adds a separate depth cue
+   so the planet reads as a scene rather than a decorative moving card. */
+.carbon-marketing .carbon-hero-visual {
+  --hero-scroll-depth: 0;
+  --hero-orbit-x: var(--parallax-x, 0px);
+  --hero-orbit-y: var(--parallax-y, 0px);
+  isolation: isolate;
+}
+.carbon-marketing .carbon-hero-visual::before {
+  z-index: 0;
+  transform: translate3d(
+    calc(var(--hero-orbit-x) * -.22),
+    calc((var(--hero-orbit-y) * -.22) + (var(--hero-scroll-depth) * 10px)),
+    0
+  ) scale(calc(1 + (var(--hero-scroll-depth) * .025))) !important;
+  transition: transform .7s cubic-bezier(.2,.75,.2,1);
+  will-change: transform;
+}
+.carbon-marketing .carbon-hero-visual::after {
+  content: '';
+  position: absolute;
+  z-index: 0;
+  inset: 12% -4% 4%;
+  display: block !important;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 52% 58%, rgba(204,235,164,.2), transparent 61%);
+  filter: blur(18px);
+  opacity: .8;
+  transform: translate3d(
+    calc(var(--hero-orbit-x) * .1),
+    calc((var(--hero-orbit-y) * .1) + (var(--hero-scroll-depth) * -15px)),
+    0
+  );
+  transition: transform .85s cubic-bezier(.2,.75,.2,1);
+  will-change: transform;
+}
+.carbon-marketing .three-planet-host {
+  z-index: 1;
+  transform: translate3d(
+    calc(var(--hero-orbit-x) * .8),
+    calc((var(--hero-orbit-y) * .8) + (var(--hero-scroll-depth) * -26px)),
+    0
+  ) scale(calc(1 + (var(--hero-scroll-depth) * .025))) !important;
+  transform-origin: 50% 50%;
+  transition: transform .8s cubic-bezier(.2,.75,.2,1) !important;
+  will-change: transform;
+}
+@media (max-width: 760px) {
+  .carbon-marketing .carbon-hero-visual::before,
+  .carbon-marketing .carbon-hero-visual::after,
+  .carbon-marketing .three-planet-host {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .carbon-marketing .carbon-hero-visual::before,
+  .carbon-marketing .carbon-hero-visual::after,
+  .carbon-marketing .three-planet-host {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
 /* Do not let historical page-wide reveal styles collapse the accounting
    content. The old landing has multiple animation files; this keeps every
    required child in normal document flow and leaves the small visual motion
@@ -1446,11 +1511,10 @@ body, .carbon-marketing, .workspace, .auth-layout, .legal-page { background: lin
 .dashboard-signal strong { color: #fffdf8 !important; }
 .dashboard-rings { opacity: .8; }
 .carbon-stat-grid article { min-height: 172px; }
-.carbon-stat-grid .stat-number { color: var(--field-moss) !important; font-family: var(--field-mono); }
+.carbon-stat-grid .stat-number, .carbon-action-card .action-number { color: var(--field-moss) !important; font: 600 11px/1 var(--field-mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .carbon-stat-grid article strong { color: var(--field-ink) !important; font-size: 23px !important; }
 .carbon-action-card button { border-color: var(--field-line) !important; border-radius: 0 !important; }
-.carbon-action-card button:hover { background: #edf2e8 !important; padding-left: 18px !important; }
-.action-number { color: var(--field-moss) !important; font-family: var(--field-mono); }
+.carbon-action-card button:hover { background: #edf2e8 !important; }
 
 /* Records, reporting, people and money ------------------------------- */
 .balance-hero { border-radius: 4px !important; background: linear-gradient(115deg, #173a43, #315b52) !important; }

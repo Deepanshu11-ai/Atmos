@@ -17,6 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session, load_only
 
 from app.auth import accessible_department, get_current_session
+from app.carbon_forecast import department_forecast
 from app.database import Bill, CreditAccount, CreditTransaction, EmissionAnalysis, User, UserSession, get_db
 
 router = APIRouter(prefix="/emissions", tags=["emissions"])
@@ -231,6 +232,16 @@ def emissions_dashboard(
     viewer: User = Depends(require_emissions_viewer),
 ) -> dict:
     return analytics(db, target_department(db, viewer, department_id))
+
+
+@router.get("/forecast")
+def emissions_forecast(
+    department_id: int | None = Query(default=None, gt=0),
+    horizon: int = Query(default=3, ge=1, le=6),
+    db: Session = Depends(get_db),
+    viewer: User = Depends(require_emissions_viewer),
+) -> dict:
+    return department_forecast(db, target_department(db, viewer, department_id), horizon)
 
 
 @router.post("/analyze")

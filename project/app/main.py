@@ -3,13 +3,15 @@ from datetime import datetime, timezone
 import logging
 import os
 from pathlib import Path
+import re
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, status
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.auth import (
     SESSION_DURATION,
@@ -24,6 +26,8 @@ from app.auth import (
 from app.bills import router as bill_router
 from app.credits import router as credit_router
 from app.emissions import router as emissions_router
+from app.marketplace import router as marketplace_router
+from app.marketplace_payments import router as marketplace_payments_router
 from app.reports import router as reports_router
 from app.support import router as support_router
 from app.database import CreditAccount, Department, User, UserSession, get_db, get_session_factory
@@ -67,6 +71,8 @@ app.include_router(bill_router)
 app.include_router(emissions_router)
 app.include_router(reports_router)
 app.include_router(support_router)
+app.include_router(marketplace_payments_router)
+app.include_router(marketplace_router)
 
 
 @app.middleware("http")
@@ -96,14 +102,14 @@ def health() -> dict[str, str]:
 
 @app.post("/auth/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(payload: RegisterRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)) -> User:
-    """Sign up as an owner; create a department when the team is ready."""
+    """Sign up as a workspace owner or an independent land-credit seller."""
     email = str(payload.email).lower()
     if db.scalar(select(User.user_id).where(func.lower(User.email) == email)) is not None:
         raise HTTPException(status_code=409, detail="Email already registered")
     try:
         user = User(
             department_id=None, name=payload.name, email=email,
-            role="admin", password_hash=hash_password(payload.password),
+            role=payload.role, password_hash=hash_password(payload.password),
         )
         db.add(user)
         db.commit()
@@ -113,7 +119,8 @@ def register(payload: RegisterRequest, background_tasks: BackgroundTasks, db: Se
     db.refresh(user)
     # SMTP must not delay account creation, particularly on serverless/cloud
     # networks where a connection can take several seconds to establish.
-    background_tasks.add_task(send_welcome_email, user.name, user.email)
+    if user.role == "admin":
+        background_tasks.add_task(send_welcome_email, user.name, user.email)
     return user
 
 
@@ -183,7 +190,31 @@ def list_users(
     if target is None:
         raise HTTPException(status_code=400, detail="Create a department before listing users")
     accessible_department(db, admin, target)
-    return list(db.scalars(select(User).where(User.department_id == target).order_by(User.user_id)))
+    return list(db.scalars(select(User).where(User.department_id == target, User.is_active.is_(True)).order_by(User.user_id)))
+
+
+@app.delete("/admin/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_user(
+    user_id: int,
+    department_id: int | None = Query(default=None, gt=0),
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+) -> None:
+    target = department_id or admin.department_id
+    if target is None:
+        raise HTTPException(status_code=400, detail="Create a department before managing users")
+    department = accessible_department(db, admin, target)
+    user = db.scalar(select(User).where(User.user_id == user_id, User.department_id == target))
+    if user is None:
+        raise HTTPException(status_code=404, detail="Team member not found in this department")
+    if user.role not in ("data_officer", "compliance_manager") or user.user_id in (admin.user_id, department.owner_id):
+        raise HTTPException(status_code=403, detail="Only staff members can be removed")
+    # Preserve the uploader and actor references in bills and credit records.
+    user.is_active = False
+    db.execute(update(UserSession).where(
+        UserSession.user_id == user_id, UserSession.revoked_at.is_(None),
+    ).values(revoked_at=datetime.now(timezone.utc)))
+    db.commit()
 
 
 @app.post("/admin/departments", response_model=DepartmentResponse, status_code=status.HTTP_201_CREATED)
@@ -230,17 +261,28 @@ def list_departments(
 class SinglePageAppFiles(StaticFiles):
     """Serve Vite assets and let client-side routes resolve to index.html."""
 
+    fingerprinted_asset = re.compile(r"assets/[^/]+-[A-Za-z0-9_-]{8}\.[^/]+")
+
     async def get_response(self, path: str, scope: dict):
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as error:
-            if error.status_code == status.HTTP_404_NOT_FOUND:
-                return await super().get_response("index.html", scope)
-            raise
+            if error.status_code != status.HTTP_404_NOT_FOUND or path.startswith("assets/"):
+                raise
+            response = await super().get_response("index.html", scope)
+            path = "index.html"
+        # Revalidate HTML so it picks up each deployment's new asset URLs.
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable"
+            if self.fingerprinted_asset.fullmatch(path)
+            else "no-cache"
+        )
+        return response
 
 
 # The Docker image builds the Vite app into this directory. Keeping this mount
 # last ensures every API route above remains handled by FastAPI first.
 frontend_dist = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 if frontend_dist.is_dir():
-    app.mount("/", SinglePageAppFiles(directory=frontend_dist, html=True), name="frontend")
+    frontend = SinglePageAppFiles(directory=frontend_dist, html=True)
+    app.mount("/", GZipMiddleware(frontend, minimum_size=1024, compresslevel=5), name="frontend")

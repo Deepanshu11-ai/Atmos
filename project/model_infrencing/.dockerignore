@@ -1,0 +1,5 @@
+*
+!requirements.txt
+!carbon_forecast/
+!carbon_forecast/*.py
+**/__pycache__/

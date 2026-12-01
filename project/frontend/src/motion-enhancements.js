@@ -95,16 +95,47 @@ export function enhanceMotion(root) {
   }
 
   root.querySelectorAll('.carbon-hero-visual, .carbon-dashboard-hero').forEach((element) => {
+    let frame;
+    let pointerX = 0;
+    let pointerY = 0;
+    const isLandingHero = element.classList.contains('carbon-hero-visual');
+
+    const render = () => {
+      frame = undefined;
+      element.style.setProperty('--parallax-x', `${pointerX.toFixed(2)}px`);
+      element.style.setProperty('--parallax-y', `${pointerY.toFixed(2)}px`);
+
+      if (isLandingHero) {
+        const box = element.getBoundingClientRect();
+        const scrollDepth = Math.max(-1, Math.min(1, ((window.innerHeight * .5) - (box.top + box.height * .5)) / window.innerHeight));
+        element.style.setProperty('--hero-scroll-depth', scrollDepth.toFixed(3));
+      }
+    };
+    const scheduleRender = () => {
+      if (!frame) frame = requestAnimationFrame(render);
+    };
     const pointerMove = (event) => {
       const box = element.getBoundingClientRect();
-      const x = (event.clientX - box.left) / box.width - .5;
-      const y = (event.clientY - box.top) / box.height - .5;
-      element.style.setProperty('--parallax-x', `${(x * 10).toFixed(2)}px`);
-      element.style.setProperty('--parallax-y', `${(y * 8).toFixed(2)}px`);
+      pointerX = ((event.clientX - box.left) / box.width - .5) * 14;
+      pointerY = ((event.clientY - box.top) / box.height - .5) * 11;
+      scheduleRender();
     };
-    const pointerLeave = () => { element.style.setProperty('--parallax-x', '0px'); element.style.setProperty('--parallax-y', '0px'); };
+    const pointerLeave = () => {
+      pointerX = 0;
+      pointerY = 0;
+      scheduleRender();
+    };
+    const scroll = () => scheduleRender();
+
+    render();
     element.addEventListener('pointermove', pointerMove);
     element.addEventListener('pointerleave', pointerLeave);
-    cleanups.push(() => { element.removeEventListener('pointermove', pointerMove); element.removeEventListener('pointerleave', pointerLeave); });
+    if (isLandingHero) window.addEventListener('scroll', scroll, { passive: true });
+    cleanups.push(() => {
+      element.removeEventListener('pointermove', pointerMove);
+      element.removeEventListener('pointerleave', pointerLeave);
+      if (isLandingHero) window.removeEventListener('scroll', scroll);
+      if (frame) cancelAnimationFrame(frame);
+    });
   });
 }

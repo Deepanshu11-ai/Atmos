@@ -1184,7 +1184,7 @@ body {
 .bill-row:hover,
 .member-row:hover,
 .department-row:hover { background: rgba(218, 243, 220, .55); transform: translateX(5px); }
-.carbon-action-card button:hover { background: linear-gradient(90deg, rgba(211, 241, 213, .55), transparent); padding-left: 9px; }
+.carbon-action-card button:hover { background: linear-gradient(90deg, rgba(211, 241, 213, .55), transparent); }
 
 .pricing-card { position: relative; overflow: hidden; transform-style: preserve-3d; transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease !important; }
 .pricing-card::after { content: ''; position: absolute; width: 220px; height: 220px; top: -130px; right: -80px; border-radius: 50%; background: radial-gradient(circle, rgba(156, 232, 164, .38), transparent 68%); pointer-events: none; transition: transform .5s ease; }

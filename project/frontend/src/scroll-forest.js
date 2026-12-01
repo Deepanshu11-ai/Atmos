@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-
-let activeForest;
+import { renderWhenVisible } from './scene-lifecycle.js';
 
 const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
 const clamp = (value, min = 0, max = 1) => Math.min(max, Math.max(min, value));
@@ -11,7 +10,6 @@ function seeded(index) {
 }
 
 export function mountScrollForest(section) {
-  activeForest?.dispose();
   if (!section || !window.WebGLRenderingContext) return;
 
   const host = section.querySelector('[data-forest-canvas]');
@@ -294,7 +292,6 @@ export function mountScrollForest(section) {
   let height = 0;
   let reduced = prefersReducedMotion?.matches ?? false;
   let progress = 0;
-  let animationFrame;
   const resize = () => {
     const bounds = host.getBoundingClientRect();
     if (!bounds.width || !bounds.height) return;
@@ -324,7 +321,7 @@ export function mountScrollForest(section) {
   updateScroll();
 
   const clock = new THREE.Clock();
-  const render = () => {
+  const stop = renderWhenVisible(host, () => {
     const elapsed = clock.getElapsedTime();
     const journey = reduced ? Math.round(progress * 3) / 3 : progress;
     camera.position.set(Math.sin(journey * Math.PI * 2.1) * 1.1, 1.55 + journey * .65, 5 - journey * 67);
@@ -340,22 +337,18 @@ export function mountScrollForest(section) {
       forest.rotation.y = Math.sin(elapsed * .13) * .006;
     }
     renderer.render(scene, camera);
-    animationFrame = requestAnimationFrame(render);
-  };
-  render();
+  });
 
-  activeForest = {
-    dispose() {
-      cancelAnimationFrame(animationFrame);
-      observer.disconnect();
-      removeEventListener('scroll', updateScroll);
-      prefersReducedMotion?.removeEventListener('change', onMotionChange);
-      scene.traverse((object) => {
-        object.geometry?.dispose?.();
-        (Array.isArray(object.material) ? object.material : [object.material]).filter(Boolean).forEach((material) => material.dispose?.());
-      });
-      renderer.dispose();
-      host.replaceChildren();
-    },
+  return () => {
+    stop();
+    observer.disconnect();
+    removeEventListener('scroll', updateScroll);
+    prefersReducedMotion?.removeEventListener('change', onMotionChange);
+    scene.traverse((object) => {
+      object.geometry?.dispose?.();
+      (Array.isArray(object.material) ? object.material : [object.material]).filter(Boolean).forEach((material) => material.dispose?.());
+    });
+    renderer.dispose();
+    host.replaceChildren();
   };
 }
