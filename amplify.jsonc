@@ -2,7 +2,7 @@
   "name": "atmos",
   "deploy": {
     "install": "npm --prefix project/frontend ci --include=dev",
-    "build": "npm --prefix project/frontend run build",
+    "build": "VITE_API_ORIGIN=https://xu11tx1z6b.execute-api.ap-southeast-2.amazonaws.com npm --prefix project/frontend run build",
     "output_directory": "project/frontend/dist"
   }
 }
