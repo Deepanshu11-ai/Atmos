@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
@@ -66,6 +67,14 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Department accounts and credits API", lifespan=lifespan)
+frontend_origin = os.getenv("ATMOS_FRONTEND_ORIGIN", "").strip().rstrip("/")
+if frontend_origin:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[frontend_origin],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 app.include_router(credit_router)
 app.include_router(bill_router)
 app.include_router(emissions_router)

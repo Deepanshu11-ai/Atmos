@@ -1,3 +1,5 @@
+const apiOrigin = (import.meta.env?.VITE_API_ORIGIN || '').replace(/\/+$/, '');
+
 export class ApiError extends Error {
   constructor(message, status, data) {
     super(message);
@@ -28,7 +30,7 @@ export async function request(path, { method = 'GET', body, token, onComplete, t
   let data;
   let responseHeaders = {};
   try {
-    const response = await fetch(`/api${path}`, {
+    const response = await fetch(`${apiOrigin}/api${path}`, {
       method,
       headers: {
         ...(body !== undefined && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
