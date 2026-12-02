@@ -1,0 +1,23 @@
+/* Keep the header and the two pinned photographic sections on the same 68px rail. */
+.carbon-marketing .marketing-header.forest-nav {
+  height:auto !important; min-height:68px !important;
+  background:linear-gradient(90deg, #0d2e24b8, #112d2359 25%, #102c227d 53%, #102c2240 72%, #0d291fb8),
+    #183a2c url('./textures/navbar-ridge.webp') center 52% / cover no-repeat !important;
+  color:#fffbea;
+  border-bottom:1px solid #d9ebbd40 !important;
+}
+.carbon-marketing .forest-nav .header-inner { height:auto !important; min-height:67px !important; background:transparent !important; }
+.carbon-marketing .forest-nav .nav-brand .logo { color:#fffbea !important; font-size:24px !important; }
+.carbon-marketing .forest-nav .nav-brand :is(.logo-symbol,.logo-period) {color:#d5edab !important;}
+.carbon-marketing .forest-nav .marketing-links a,.carbon-marketing .forest-nav .nav-login {color:#f3f5e8 !important;font-size:.88rem !important;}
+.carbon-marketing .forest-nav .marketing-links a:hover,.carbon-marketing .forest-nav .nav-login:hover {color:#d5edab !important;background:transparent !important;text-decoration:underline;text-underline-offset:.35em;}
+.carbon-marketing .forest-nav .marketing-links a::after {display:none;}
+.carbon-marketing .forest-nav :is(.nav-cta,.nav-workspace) {background:#e5f5c5 !important;color:#17382c !important;border:0 !important;border-radius:100px !important;box-shadow:none !important;min-height:40px;padding:0 1.1rem !important;font-size:.87rem !important;}
+.carbon-marketing .forest-nav :is(.nav-cta,.nav-workspace):hover {background:#f2fbdd !important;}
+.carbon-marketing .forest-nav .mobile-toggle {background:transparent !important;color:#fffbea !important;border:1px solid #d5edab55 !important;border-radius:50% !important;}
+.carbon-marketing .forest-nav :is(a,button):focus-visible {outline:2px solid #acc982;outline-offset:2px;}
+@media(max-width:760px){
+  .carbon-marketing .marketing-header.forest-nav {background-size:100% 68px,auto 68px !important;background-position:top center,58% top !important;background-repeat:no-repeat !important;}
+  .carbon-marketing .marketing-header.forest-nav .marketing-links {background:#132f25 !important;border-top:1px solid #d9ebbd40 !important;}
+  .carbon-marketing .forest-nav :is(.nav-cta,.nav-workspace){min-height:44px;padding:0 .8rem !important;}
+}

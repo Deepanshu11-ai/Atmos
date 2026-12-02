@@ -7,4 +7,5 @@ import './ai-cfo.css';
 import './marketplace.css';
 import './forecast.css';
 import './phone.css';
+import './forest-nav.css';
 import './legacy-app.js';

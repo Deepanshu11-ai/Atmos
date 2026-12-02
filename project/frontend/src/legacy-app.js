@@ -3,6 +3,10 @@ import { enhanceMotion } from './motion-enhancements.js';
 import { mountSceneNear } from './scene-lifecycle.js';
 import { cfoPreview, setCfoScenario } from './cfo-preview.js';
 import { forecastPage } from './forecast-page.js';
+import { landscapeStory, mountLandscapeStory } from './landscape-story.js';
+import { daybreak, mountDaybreak } from './daybreak.js';
+import './forest-auth.css';
+import { woodlandEtching } from './woodland-etching.js';
 
 const iconPaths = {
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -354,7 +358,12 @@ async function execute(work, success) {
 const logo = (dark = false) => `<span class="logo ${dark ? 'logo-dark' : ''}"><span class="logo-symbol">✳</span> atmos<span class="logo-period">.</span></span>`;
 
 function marketingHeader() {
-  return `<header class="marketing-header"><div class="site-container header-inner"><a class="nav-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><nav id="marketing-navigation" class="marketing-links ${state.mobileMenu ? 'open' : ''}" aria-label="Main navigation"><a href="#how-it-works" data-scroll="how-it-works">How it works</a><a href="#pricing" data-scroll="pricing">Pricing</a><a href="#why-atmos" data-scroll="why-atmos">Why Atmos</a></nav><div class="marketing-actions">${state.profile ? `<button class="nav-workspace" data-route="dashboard">Open workspace ${icon('arrowUp', 15)}</button>` : `<button class="nav-login" data-route="login">Log in</button><button class="nav-cta" data-route="register">Get started ${icon('arrowUp', 15)}</button>`}</div><button class="mobile-toggle" data-action="menu" aria-label="Toggle navigation" aria-controls="marketing-navigation" aria-expanded="${state.mobileMenu}">${icon(state.mobileMenu ? 'close' : 'menu', 23)}</button></div></header>`;
+  return `<header class="marketing-header forest-nav"><div class="site-container header-inner">
+    <a class="nav-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a>
+    <nav id="marketing-navigation" class="marketing-links ${state.mobileMenu ? 'open' : ''}" aria-label="Main navigation">
+      <a href="#how-it-works" data-scroll="how-it-works">How it works</a><a href="#why-atmos" data-scroll="why-atmos">Why Atmos</a><a href="#pricing" data-scroll="pricing">Carbon credits</a>
+    </nav><div class="marketing-actions">${state.profile ? `<button class="nav-workspace" data-route="dashboard">Open workspace ${icon('arrowUp', 15)}</button>` : `<button class="nav-login" data-route="login">Log in</button><button class="nav-cta" data-route="register">Get started ${icon('arrowUp', 15)}</button>`}</div>
+    <button class="mobile-toggle" data-action="menu" aria-label="Toggle navigation" aria-controls="marketing-navigation" aria-expanded="${state.mobileMenu}">${icon(state.mobileMenu ? 'close' : 'menu', 23)}</button></div></header>`;
 }
 function setMarketingMenu(open, moveFocus = false) {
   state.mobileMenu = open;
@@ -1022,20 +1031,17 @@ function landing() {
   `;
 }
 
-function authPageWithDepartment() {
-  const register = state.route === 'register';
-  const mood = ['sad', 'happy', 'jump'].includes(state.authMood) ? state.authMood : 'neutral';
-  return `<div class="auth-layout auth-layout-clean"><section class="auth-main"><div class="auth-top"><a href="#home" data-route="home">${logo()}</a><span>${register ? 'Already have an account?' : 'New to Atmos?'} <button class="text-action emphasized" data-route="${register ? 'login' : 'register'}">${register ? 'Log in' : 'Get started'}</button></span></div><div class="auth-experience"><div class="auth-form-container"><span class="eyebrow-line">${register ? 'WELCOME TO ATMOS' : 'WELCOME BACK'}</span><h1>${register ? 'Start with a clearer picture.' : 'Your workspace is ready.'}</h1><p>${register ? 'Create your account, then turn everyday evidence into informed climate action.' : 'Continue measuring, prioritizing, and reporting with confidence.'}</p><form data-form="${register ? 'register' : 'login'}">${register ? field('Your name', 'name', 'text', 'placeholder="Alex Morgan" autocomplete="name" maxlength="255"') + field('Workspace / department name', 'department_name', 'text', 'placeholder="Your team’s name" maxlength="255"') : ''}${field('Work email', 'email', 'email', 'placeholder="you@company.com" autocomplete="username" required')}${field('Password', 'password', 'password', `placeholder="${register ? 'At least 8 characters' : 'Your password'}" autocomplete="${register ? 'new-password' : 'current-password'}" required ${register ? 'minlength="8" maxlength="128"' : ''}`)}<button class="pill-button dark full-width" type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Working…' : register ? 'Create your workspace' : 'Log in to my workspace'} ${icon('arrow', 18)}</button></form><div class="auth-assurance">${icon('shield', 18)} <span>${register ? 'Your information stays private and protected.' : 'Your workspace is yours. We’re glad you’re here.'}</span></div></div><aside class="auth-earth-stage" aria-hidden="true"><div class="auth-earth ${mood}"><span class="auth-earth-glow"></span><i class="earth-orbit orbit-one"></i><i class="earth-orbit orbit-two"></i><i class="earth-arm arm-left"></i><i class="earth-arm arm-right"></i><span class="auth-earth-sphere"><i class="earth-eye eye-left"></i><i class="earth-eye eye-right"></i><i class="earth-mouth"></i></span><i class="earth-leg leg-left"></i><i class="earth-leg leg-right"></i></div><p>${mood === 'sad' ? 'Let’s check those details.' : mood === 'jump' ? 'Looking good.' : mood === 'happy' ? 'Ready when you are.' : 'Your climate workspace.'}</p></aside></div></section></div>`;
-}
 function authPage() {
-  return authPageWithDepartment()
-    .replace(/<label class="field"><span>Workspace \/ department name<\/span>.*?<\/label>/, '')
-    .replace('<form data-form="register">', `<form data-form="register"><label class="field"><span>Account type</span><select name="role"><option value="admin">Workspace owner</option><option value="landowner_seller" ${state.signupRole === 'landowner_seller' ? 'selected' : ''}>Landowner Seller</option></select></label>`)
-    .replace('Create your account, then turn everyday evidence into informed climate action.', 'Manage carbon accounting for a team, or sell credits issued for your land project.')
-    .replace('Create your workspace', 'Create account')
-    .replace('Log in to my workspace', 'Log in')
-    .replace('Create your workspace and bring your team along.', 'Create your account. Add your first department whenever you’re ready.')
-    .replace('Create my workspace', 'Create my account');
+  const register = state.route === 'register';
+  return `<main class="forest-auth"><aside class="forest-auth-cover"><div class="forest-auth-note"><p>See the forest.<br><em>Trace the footprint.</em></p></div></aside>
+  <section class="forest-auth-panel" aria-labelledby="auth-title"><div class="forest-auth-sheet"><a class="forest-auth-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><h1 id="auth-title">${register ? 'Create your account' : 'Welcome back'}</h1>
+  <p>${register ? 'Track emissions for your team or sell credits from your land project.' : 'Log in to your Atmos workspace.'}</p>
+  <form data-form="${register ? 'register' : 'login'}">
+    ${register ? `<fieldset class="forest-auth-roles"><legend>Account type</legend>${[['admin','Workspace owner'],['landowner_seller','Landowner seller']].map(([value,label])=>`<label><input type="radio" name="role" value="${value}" ${(state.signupRole === 'landowner_seller' ? 'landowner_seller' : 'admin') === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>${field('Your name','name','text','autocomplete="name" maxlength="255" placeholder="Full name"')}` : ''}
+    ${field('Work email','email','email','autocomplete="username" placeholder="you@company.com"')}
+    ${field('Password','password','password',register ? 'autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters"' : 'autocomplete="current-password"')}
+    <button type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Working…' : register ? 'Create account' : 'Log in'} ${icon('arrow',18)}</button>
+  </form><p class="forest-auth-switch">${register ? 'Already have an account?' : 'New to Atmos?'} <a href="#${register ? 'login' : 'register'}" data-route="${register ? 'login' : 'register'}">${register ? 'Log in' : 'Create an account'}</a></p></div></section></main>`;
 }
 
 function departmentSelect() {
@@ -1155,37 +1161,13 @@ function carbonLanding() {
   const signedInRoute = landownerSeller() ? 'marketplace' : state.profile ? 'dashboard' : 'register';
   return `<div class="marketing carbon-marketing">${marketingHeader()}
     <main>
-      <div class="ambient-forest-host" data-ambient-forest aria-hidden="true"></div>
-      <section class="carbon-hero site-container">
-        <div class="carbon-hero-copy">
-          <span class="carbon-kicker"><i></i> Carbon intelligence for operating teams</span>
-          <h1>Measure what<br>your business<em>leaves behind.</em></h1>
-          <p>Turn utility bills and operational evidence into a clear emissions picture. Track CO₂e, identify hotspots, and move from reporting to reduction.</p>
-           <div class="hero-actions">
-             <button class="atmos-button atmos-button-primary" data-route="${signedInRoute}">${landownerSeller() ? 'Open seller workspace' : state.profile ? 'Open workspace' : 'Start measuring'} ${icon('arrowUp', 17)}</button>
-             <a class="atmos-button atmos-button-secondary" href="#how-it-works" data-scroll="how-it-works">Explore the workflow ${icon('arrow', 17)}</a>
-           </div>
-           ${!state.profile ? '<p><button class="text-action emphasized" data-route="register" data-seller-signup>Sell land carbon credits</button></p>' : ''}
-           <div class="carbon-proof"><span>${icon('shield', 18)}</span><p><strong>Evidence-led accounting</strong> Every estimate stays connected to its source document.</p></div>
-        </div>
-         <div class="carbon-hero-visual" aria-label="Interactive carbon globe">
-           <div class="three-planet-host" data-three-planet aria-label="Interactive three-dimensional carbon data planet"></div>
-         </div>
-      </section>
-      <section class="carbon-metrics"><div class="site-container"><span>ONE AUDITABLE WORKFLOW</span><strong>Evidence</strong><i></i><strong>Measurement</strong><i></i><strong>Reduction</strong><i></i><strong>Reporting</strong></div></section>
-      <section class="forest-journey" aria-label="Scroll through a living three-dimensional forest">
-        <div class="forest-pin">
-          <div class="forest-canvas-host" data-forest-canvas></div>
-          <div class="forest-vignette" aria-hidden="true"></div>
-          <div class="forest-copy site-container"><span class="carbon-kicker light"><i></i> THE ATMOS JOURNEY</span><div class="forest-feature is-active" data-forest-feature="0"><b>01 / EVIDENCE</b><h2>Bring every<br><em>source to life.</em></h2><p>Upload bills, utility statements, and operational records into one trusted evidence trail.</p></div><div class="forest-feature" data-forest-feature="1"><b>02 / MEASUREMENT</b><h2>Turn documents<br>into <em>clear data.</em></h2><p>Extract activity data, apply visible assumptions, and calculate CO₂e with source-level context.</p></div><div class="forest-feature" data-forest-feature="2"><b>03 / INTELLIGENCE</b><h2>Find the signals<br>that <em>matter most.</em></h2><p>See hotspots, trends, and the operational sources shaping your footprint across every team.</p></div><div class="forest-feature" data-forest-feature="3"><b>04 / ACTION</b><h2>Turn clarity<br>into <em>momentum.</em></h2><p>Prioritise reductions, account for residual impact, and report progress with confidence.</p></div></div>
-          <div class="forest-progress"><span data-forest-readout>00% / INTO THE CANOPY</span><i><b></b></i></div>
-        </div>
-      </section>
+      ${landscapeStory(signedInRoute, Boolean(state.profile))}
       <section class="carbon-signal-strip site-container" aria-label="Atmos platform capabilities">
         <article><span>01</span><div><strong>Source-linked</strong><p>Every carbon estimate stays connected to its underlying operational evidence.</p></div></article>
         <article><span>02</span><div><strong>Review-ready</strong><p>Keep assumptions, category detail, and department context visible to your team.</p></div></article>
         <article><span>03</span><div><strong>Action-focused</strong><p>Move from reporting snapshots to a clear, prioritized reduction path.</p></div></article>
       </section>
+      ${woodlandEtching()}
      <section id="how-it-works" class="carbon-workflow site-container">
 
   <div class="workflow-new-heading">
@@ -1545,63 +1527,7 @@ function carbonLanding() {
   </div>
 
 </section>      <section id="why-atmos" class="carbon-manifesto"><div class="site-container manifesto-inner"><div><span class="carbon-kicker light"><i></i> Built for credible action</span><h2>Carbon reporting should create <em>momentum,</em> not paperwork.</h2></div><div class="manifesto-points"><p><b>01</b><span><strong>Traceable by design</strong>Source documents, estimates, and retired credits remain connected.</span></p><p><b>02</b><span><strong>Clear across teams</strong>Department-level access keeps data ownership simple and accountable.</span></p><p><b>03</b><span><strong>Useful beyond compliance</strong>Reduction suggestions turn reporting data into practical next steps.</span></p></div></div></section>
-      <section id="pricing" class="carbon-credits-section site-container">
-  <div class="credits-editorial">
-    <span class="carbon-kicker">
-      <i></i> ACCOUNT FOR RESIDUAL IMPACT
-    </span>
-
-    <h2>
-      Measure first.<br>
-      Reduce next.<br>
-      <em>Offset responsibly.</em>
-    </h2>
-
-    <p>Reduction comes first. When emissions remain, transparent carbon-credit accounting helps you document the next step with confidence.</p>
-    <div class="credits-principles"><span><b>01</b> Measure the baseline</span><span><b>02</b> Reduce what you control</span><span><b>03</b> Account for the remainder</span></div>
-
-    <button class="pill-button dark" data-route="${signedInRoute}">
-      ${state.profile ? 'View your ledger' : 'Create your workspace'}
-      ${icon('arrow', 17)}
-    </button>
-  </div>
-
-  <div class="credits-visual-panel">
-    <div class="credits-ledger-host" data-credits-ledger></div>
-    <div class="credits-visual-orbit credits-orbit-one"></div>
-    <div class="credits-visual-orbit credits-orbit-two"></div>
-
-    <div class="credits-visual-main">
-      <div class="credits-visual-glow"></div>
-
-      <div class="credits-visual-core">
-        <span class="credits-core-top">ATMOS</span>
-        <strong>CO₂e</strong>
-        <span class="credits-core-bottom">ACCOUNTABILITY</span>
-      </div>
-
-      <div class="credits-mini-card credits-mini-top">
-        <span class="credits-mini-dot"></span>
-        <div>
-          <small>PRIORITY</small>
-          <strong>Reduce first</strong>
-        </div>
-      </div>
-
-      <div class="credits-mini-card credits-mini-bottom">
-        <span class="credits-mini-dot"></span>
-        <div>
-          <small>REMAINING IMPACT</small>
-          <strong>Account responsibly</strong>
-        </div>
-      </div>
-
-      <span class="credits-star credits-star-one">✳</span>
-      <span class="credits-star credits-star-two">✦</span>
-      <span class="credits-star credits-star-three">✳</span>
-    </div>
-  </div>
-</section>
+      ${daybreak(signedInRoute, Boolean(state.profile))}
     </main>
 <footer class="carbon-footer carbon-footer-enhanced">
   <div class="footer-biome" data-footer-biome aria-hidden="true"></div>
@@ -1894,6 +1820,10 @@ function render() {
 
    }
 
+   const story = app.querySelector('.landscape-story');
+   if (story) renderCleanups.push(mountLandscapeStory(story));
+   const creditsScene = app.querySelector('.daybreak');
+   if (creditsScene) renderCleanups.push(mountDaybreak(creditsScene));
    const threePlanet = app.querySelector('[data-three-planet]');
     const ambientForest = app.querySelector('[data-ambient-forest]');
     const scrollForest = app.querySelector('.forest-journey');
@@ -1917,7 +1847,7 @@ function render() {
       }),
     );
     const leafCascade = app.querySelector('.landing-leaf-cascade');
-    const forestJourney = app.querySelector('.forest-journey');
+    const forestJourney = story || app.querySelector('.forest-journey');
     if (leafCascade && forestJourney) {
       const placeLeafCascade = () => {
         // The cascade's containing block is the full marketing page. Starting
@@ -2158,7 +2088,7 @@ app.addEventListener('input', (event) => {
   if (deliveryForm) state.marketplaceDeliveryDrafts[deliveryForm.dataset.requestId] = event.target.value;
   const requestForm = event.target.closest('form[data-form="market-request"]');
   if (requestForm) state.marketQuantities[requestForm.dataset.listingId] = event.target.value;
-  if (event.target.matches('form[data-form="register"] select[name="role"]')) state.signupRole = event.target.value;
+  if (event.target.matches('form[data-form="register"] input[name="role"]:checked')) state.signupRole = event.target.value;
   const form = event.target.closest('form[data-form="login"], form[data-form="register"]');
   if (form) {
     state.authMood = form.checkValidity() ? 'happy' : 'neutral';
