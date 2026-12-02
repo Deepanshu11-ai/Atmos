@@ -5,8 +5,9 @@ import { cfoPreview, setCfoScenario } from './cfo-preview.js';
 import { forecastPage } from './forecast-page.js';
 import { landscapeStory, mountLandscapeStory } from './landscape-story.js';
 import { daybreak, mountDaybreak } from './daybreak.js';
+import { manifestoForest } from './forest-media.js';
 import './forest-auth.css';
-import { woodlandEtching } from './woodland-etching.js';
+import { fieldRecord, footprintBackdrop, mountFieldMotion } from './field-guide.js';
 
 const iconPaths = {
   arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
@@ -1033,11 +1034,11 @@ function landing() {
 
 function authPage() {
   const register = state.route === 'register';
-  return `<main class="forest-auth"><aside class="forest-auth-cover"><div class="forest-auth-note"><p>See the forest.<br><em>Trace the footprint.</em></p></div></aside>
+  return `<main class="forest-auth"><aside class="forest-auth-cover"><div class="forest-auth-note"><span>Atmos field guide</span><p>From a meter reading<br>to a measured footprint.</p><small>Evidence, estimates, and decisions in one workspace.</small></div></aside>
   <section class="forest-auth-panel" aria-labelledby="auth-title"><div class="forest-auth-sheet"><a class="forest-auth-brand" href="#home" data-route="home" aria-label="Atmos home">${logo()}</a><h1 id="auth-title">${register ? 'Create your account' : 'Welcome back'}</h1>
   <p>${register ? 'Track emissions for your team or sell credits from your land project.' : 'Log in to your Atmos workspace.'}</p>
   <form data-form="${register ? 'register' : 'login'}">
-    ${register ? `<fieldset class="forest-auth-roles"><legend>Account type</legend>${[['admin','Workspace owner'],['landowner_seller','Landowner seller']].map(([value,label])=>`<label><input type="radio" name="role" value="${value}" ${(state.signupRole === 'landowner_seller' ? 'landowner_seller' : 'admin') === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>${field('Your name','name','text','autocomplete="name" maxlength="255" placeholder="Full name"')}` : ''}
+    ${register ? `<fieldset class="forest-auth-roles"><legend>Account type</legend>${[['admin','Workspace owner','Measure team emissions'],['landowner_seller','Landowner seller','List land carbon credits']].map(([value,label,detail])=>`<label><input type="radio" name="role" value="${value}" ${(state.signupRole === 'landowner_seller' ? 'landowner_seller' : 'admin') === value ? 'checked' : ''}><span>${label}<small>${detail}</small></span></label>`).join('')}</fieldset>${field('Your name','name','text','autocomplete="name" maxlength="255" placeholder="Full name"')}` : ''}
     ${field('Work email','email','email','autocomplete="username" placeholder="you@company.com"')}
     ${field('Password','password','password',register ? 'autocomplete="new-password" minlength="8" maxlength="128" placeholder="At least 8 characters"' : 'autocomplete="current-password"')}
     <button type="submit" ${state.busy ? 'disabled' : ''}>${state.busy ? 'Working…' : register ? 'Create account' : 'Log in'} ${icon('arrow',18)}</button>
@@ -1048,10 +1049,26 @@ function departmentSelect() {
   if (!admin() || state.departments.length < 2) return '';
   return `<label class="workspace-selector">Workspace <span class="select-wrap"><select id="department-select" ${state.busy ? 'disabled' : ''}>${state.departments.map((department) => `<option value="${department.id}" ${String(department.id) === state.department ? 'selected' : ''}>${esc(department.name)}</option>`).join('')}</select>${icon('down', 15)}</span></label>`;
 }
+function sidebarFieldNote() {
+  const notes = [
+    ['bills', 'Start with a bill', 'Upload a utility bill to measure the emissions behind it.', 'Open bills'],
+    ['emissions', 'Read your footprint', 'See which sources contribute most to your emissions.', 'View emissions'],
+    ['purchase', 'Plan your credits', 'Review your workspace balance and available credit packs.', 'View credits'],
+  ];
+  const routes = visibleNav().map(([route]) => route);
+  const preferred = state.route === 'emissions' ? 'purchase' : state.route === 'bills' ? 'emissions' : 'bills';
+  const available = notes.filter(([route]) => routes.includes(route));
+  const note = available.find(([route]) => route === preferred) || available.find(([route]) => route !== state.route) || available[0];
+  if (!note) return '';
+  const [route, title, detail, action] = note;
+  return `<section class="sidebar-field-note" aria-labelledby="field-note-title"><h3 id="field-note-title"><span aria-hidden="true">${icon('leaf', 18)}</span>${title}</h3><p>${detail}</p>${route !== state.route ? `<a href="#${route}" data-route="${route}">${action} ${icon('arrow', 15)}</a>` : ''}</section>`;
+}
 function shell(body) {
   const initials = state.profile.name.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   const roleLabel = admin() ? 'Workspace admin' : dataOfficer() ? 'Data officer' : 'Compliance manager';
-  return `<div class="workspace"><aside class="app-sidebar"><a href="#home" data-route="home" class="app-logo">${logo()}</a><span class="nav-title">YOUR WORKSPACE</span><nav aria-label="Workspace navigation">${visibleNav().map(([key, label, symbol]) => `<button data-route="${key}" class="side-link ${state.route === key ? 'active' : ''}">${icon(symbol, 19)}<span>${label}</span>${state.route === key ? '<span class="active-pip"></span>' : ''}</button>`).join('')}</nav><section class="sidebar-journey" aria-label="Carbon workflow progress"><span>YOUR CARBON PATH</span><div class="journey-line"><i></i></div><div><b>01</b><strong>Collect evidence</strong><small>Upload bills and records</small></div><div><b>02</b><strong>Measure impact</strong><small>See your carbon picture</small></div><div><b>03</b><strong>Take action</strong><small>Focus reductions where they count</small></div></section><div class="sidebar-help"><span class="help-icon">✳</span><h3>More room to grow.</h3><p>Your team’s next big thing is just around the corner.</p><button data-route="purchase">Explore credit packs ${icon('arrow', 15)}</button></div><div class="sidebar-profile"><span class="person-avatar">${esc(initials)}</span><span><strong>${esc(state.profile.name)}</strong><small>${roleLabel}</small></span><button data-action="logout" title="Log out" aria-label="Log out" ${state.busy ? 'disabled' : ''}>${icon('logout', 18)}</button></div></aside><div class="app-main"><header class="app-header"><div class="mobile-app-logo">${logo()}</div><div class="header-greeting">YOUR SPACE TO DO MORE <span>✳</span></div><div class="header-tools">${departmentSelect()}<span class="header-avatar">${esc(initials)}</span><button class="header-signout" data-action="logout" ${state.busy ? 'disabled' : ''}>Sign out</button></div></header><div class="app-content">${toast()}${body}</div><nav class="bottom-nav" aria-label="Mobile workspace navigation">${visibleNav().map(([key, label, symbol]) => `<button data-route="${key}" class="${state.route === key ? 'active' : ''}">${icon(symbol, 20)}<span>${label.split(' ')[0]}</span></button>`).join('')}</nav></div>${supportAssistant()}</div>`;
+  return `<div class="workspace"><aside class="app-sidebar"><a href="#home" data-route="home" class="app-logo">${logo()}</a><span class="nav-title">YOUR WORKSPACE</span><nav aria-label="Workspace navigation">${visibleNav().map(([key, label, symbol]) => `<button data-route="${key}" class="side-link ${state.route === key ? 'active' : ''}">${icon(symbol, 19)}<span>${label}</span>${state.route === key ? '<span class="active-pip"></span>' : ''}</button>`).join('')}</nav>
+    ${sidebarFieldNote()}
+    <div class="sidebar-profile"><span class="person-avatar">${esc(initials)}</span><span><strong>${esc(state.profile.name)}</strong><small>${roleLabel}</small></span><button data-action="logout" title="Log out" aria-label="Log out" ${state.busy ? 'disabled' : ''}>${icon('logout', 18)}</button></div></aside><div class="app-main"><header class="app-header"><div class="mobile-app-logo">${logo()}</div><div class="header-greeting">YOUR SPACE TO DO MORE <span>✳</span></div><div class="header-tools">${departmentSelect()}<span class="header-avatar">${esc(initials)}</span><button class="header-signout" data-action="logout" ${state.busy ? 'disabled' : ''}>Sign out</button></div></header><div class="app-content">${toast()}${body}</div><nav class="bottom-nav" aria-label="Mobile workspace navigation">${visibleNav().map(([key, label, symbol]) => `<button data-route="${key}" class="${state.route === key ? 'active' : ''}">${icon(symbol, 20)}<span>${label.split(' ')[0]}</span></button>`).join('')}</nav></div>${supportAssistant()}</div>`;
 }
 const pageHead = (eyebrow, title, description, action = '') => `<div class="page-head"><div><span class="eyebrow-line"><span class="tiny-star">✳</span> ${eyebrow}</span><h1>${title}</h1><p>${description}</p></div>${action}</div>`;
 function activityRows(limit = 0) {
@@ -1162,32 +1179,16 @@ function carbonLanding() {
   return `<div class="marketing carbon-marketing">${marketingHeader()}
     <main>
       ${landscapeStory(signedInRoute, Boolean(state.profile))}
-      <section class="carbon-signal-strip site-container" aria-label="Atmos platform capabilities">
-        <article><span>01</span><div><strong>Source-linked</strong><p>Every carbon estimate stays connected to its underlying operational evidence.</p></div></article>
-        <article><span>02</span><div><strong>Review-ready</strong><p>Keep assumptions, category detail, and department context visible to your team.</p></div></article>
-        <article><span>03</span><div><strong>Action-focused</strong><p>Move from reporting snapshots to a clear, prioritized reduction path.</p></div></article>
-      </section>
-      ${woodlandEtching()}
-     <section id="how-it-works" class="carbon-workflow site-container">
-
-  <div class="workflow-new-heading">
+     <section id="how-it-works" class="carbon-workflow clearing-workflow" aria-labelledby="clearing-title">
+  <header class="clearing-intro" data-field-parallax>
+    <div class="clearing-depth" aria-hidden="true"><i></i><b></b></div>
     <div>
-      <span class="carbon-kicker">
-        <i></i> THE ATMOS SYSTEM
-      </span>
-
-      <h2>
-        From evidence<br>
-        to <em>environmental intelligence.</em>
-      </h2>
+      <span class="clearing-label">Field notes &nbsp;/&nbsp; The workflow</span>
+      <h2 id="clearing-title">Follow a single <em>bill.</em></h2>
     </div>
-
-    <p>
-      A connected system that transforms everyday operational
-      records into measurable emissions, actionable insights
-      and informed decisions.
-    </p>
-  </div>
+    <p>Start with an electricity reading. Follow it through the estimate to see where your team can cut emissions.</p>
+  </header>
+  <div class="site-container">
 
   <div class="workflow-visual">
 
@@ -1520,14 +1521,19 @@ function carbonLanding() {
       </div>
     </div>
 
-    <a href="#why-atmos">
+    <a href="#why-atmos" data-scroll="why-atmos">
       Discover Atmos <span>↗</span>
     </a>
 
   </div>
 
-</section>      <section id="why-atmos" class="carbon-manifesto"><div class="site-container manifesto-inner"><div><span class="carbon-kicker light"><i></i> Built for credible action</span><h2>Carbon reporting should create <em>momentum,</em> not paperwork.</h2></div><div class="manifesto-points"><p><b>01</b><span><strong>Traceable by design</strong>Source documents, estimates, and retired credits remain connected.</span></p><p><b>02</b><span><strong>Clear across teams</strong>Department-level access keeps data ownership simple and accountable.</span></p><p><b>03</b><span><strong>Useful beyond compliance</strong>Reduction suggestions turn reporting data into practical next steps.</span></p></div></div></section>
+  </div>
+</section>
+      ${fieldRecord()}
+      <div class="forest-cover-stack">
+      <section id="why-atmos" class="carbon-manifesto">${manifestoForest()}<div class="site-container manifesto-inner"><div><span class="carbon-kicker light"><i></i> Built for credible action</span><h2>Carbon reporting should create <em>momentum,</em> not paperwork.</h2></div><div class="manifesto-points"><p><b>01</b><span><strong>Traceable by design</strong>Source documents, estimates, and retired credits remain connected.</span></p><p><b>02</b><span><strong>Clear across teams</strong>Department-level access keeps data ownership simple and accountable.</span></p><p><b>03</b><span><strong>Useful beyond compliance</strong>Reduction suggestions turn reporting data into practical next steps.</span></p></div></div></section>
       ${daybreak(signedInRoute, Boolean(state.profile))}
+      </div>
     </main>
 <footer class="carbon-footer carbon-footer-enhanced">
   <div class="footer-biome" data-footer-biome aria-hidden="true"></div>
@@ -1578,25 +1584,13 @@ function carbonDashboard() {
   const previous = data.monthly?.at(-2);
   const change = previous?.co2e_kg ? ((Number(latest?.co2e_kg || 0) - Number(previous.co2e_kg)) / Number(previous.co2e_kg)) * 100 : null;
   const trendClass = change !== null && change > 0 ? 'rising' : 'falling';
+  const canReview = visibleNav().some(([route]) => route === 'emissions');
   return `${pageHead('CARBON PERFORMANCE', `Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 18 ? 'afternoon' : 'evening'}, ${esc(state.profile.name.split(' ')[0])}.`, 'Your operational carbon picture, from evidence to action.', `<button class="subtle-button" data-action="refresh" ${state.busy ? 'disabled' : ''}>${icon('refresh', 16)} Refresh data</button>`)}
     ${marketplaceBalanceCard()}
-    <section class="carbon-dashboard-hero">
-      <div class="dashboard-footprint"><span><i></i> TOTAL MEASURED FOOTPRINT</span><strong>${carbon(total)}<small>CO₂e</small></strong><p>${data.analyzed_bills ? `Calculated from ${count(data.analyzed_bills)} analyzed source document${data.analyzed_bills === 1 ? '' : 's'}.` : 'Upload evidence to establish your emissions baseline.'}</p><button class="pill-button light" data-route="emissions">Open emissions analysis ${icon('arrow', 17)}</button></div>
-      <div class="dashboard-signal"><span>PERIOD SIGNAL</span><div class="signal-mark ${trendClass}">${icon(change !== null && change > 0 ? 'arrowUp' : 'leaf', 30)}</div><strong>${change === null ? 'Baseline forming' : `${Math.abs(change).toFixed(0)}% ${change <= 0 ? 'decrease' : 'increase'}`}</strong><p>${change === null ? 'A second reporting period will reveal your direction of travel.' : `Compared with your previous reporting period.`}</p></div>
-      <div class="dashboard-rings" aria-hidden="true">
-        <span class="ring-one"></span><span class="ring-two"></span><span class="ring-three"></span>
-        <div class="dashboard-planet">
-          <i class="planet-gridline gridline-one"></i><i class="planet-gridline gridline-two"></i>
-          <i class="planet-continent continent-one"></i><i class="planet-continent continent-two"></i>
-          <span class="planet-glint"></span>
-          <span class="planet-leaf">${icon('leaf', 28)}</span>
-        </div>
-        <div class="orbit-pod pod-one"><i></i><span>LIVE</span></div>
-        <div class="orbit-pod pod-two"><b>CO₂</b><span>tracked</span></div>
-        <span class="ring-core">${icon('leaf', 28)}</span>
-        <p class="dashboard-visual-caption">Evidence becomes<br><strong>climate clarity.</strong></p>
-      </div>
-      <div class="dashboard-planet-host" data-three-dashboard aria-label="Interactive carbon data planet"></div>
+    <section class="carbon-dashboard-hero field-footprint" data-field-parallax aria-label="Carbon footprint summary">
+      ${footprintBackdrop()}
+      <div class="dashboard-footprint"><span><i></i> TOTAL MEASURED FOOTPRINT</span><strong${data.analyzed_bills ? '' : ' class="footprint-unmeasured"'}>${data.analyzed_bills ? `${carbon(total)}<small>CO₂e</small>` : 'Not measured yet'}</strong><p>${data.analyzed_bills ? `Calculated from ${count(data.analyzed_bills)} analyzed source document${data.analyzed_bills === 1 ? '' : 's'}.` : 'Analyze your first bill to establish an emissions baseline.'}</p>${canReview ? `<button class="pill-button light" data-route="emissions">Open emissions analysis ${icon('arrow', 17)}</button>` : ''}</div>
+      <div class="dashboard-signal"><span>REPORTING PERIODS</span><div class="signal-mark ${trendClass}">${icon(change !== null && change > 0 ? 'arrowUp' : 'leaf', 30)}</div><strong>${change === null ? 'No comparison yet' : change === 0 ? 'Unchanged' : `${Math.abs(change).toFixed(Math.abs(change) < 1 ? 2 : 0)}% ${change < 0 ? 'decrease' : 'increase'}`}</strong><p>${change === null ? 'A trend appears once there are two measured periods and a nonzero starting value.' : 'Compared with your previous measured period.'}</p>${data.monthly?.length ? `<dl class="footprint-months">${data.monthly.slice(-3).map(period => `<div><dt>${esc(period.period)}</dt><dd>${carbon(period.co2e_kg)} CO₂e</dd></div>`).join('')}</dl>` : ''}</div>
     </section>
     <div class="carbon-stat-grid"><article><p class="stat-label"><span class="stat-number" aria-hidden="true">01</span>Largest source</p><strong>${esc(leading?.category || 'No data yet')}</strong><small>${leading && total ? `${(Number(leading.co2e_kg) / total * 100).toFixed(0)}% of measured emissions` : 'Analyze evidence to identify hotspots'}</small></article><article><p class="stat-label"><span class="stat-number" aria-hidden="true">02</span>Evidence status</p><strong>${count(data.analyzed_bills)} analyzed</strong><small>${count(data.pending_bills)} document${data.pending_bills === 1 ? '' : 's'} waiting</small></article><article><p class="stat-label"><span class="stat-number" aria-hidden="true">03</span>Carbon accounting</p><strong>${count(data.credits_used)} retired</strong><small>${count(state.balance?.balance)} credits available</small></article></div>
     <div class="dashboard-columns carbon-dashboard-columns"><section class="surface-card carbon-action-card"><div class="card-heading"><div><span class="overline">NEXT BEST ACTIONS</span><h2>Keep your inventory moving</h2></div></div><button data-route="bills"><span class="action-number">01</span><span>${icon('upload', 19)}<b>Upload source evidence</b><small>Add a utility or operational PDF</small></span>${icon('chevron', 17)}</button><button data-route="emissions"><span class="action-number">02</span><span>${icon('cloud', 19)}<b>Review emissions</b><small>Explore sources, trends, and recommendations</small></span>${icon('chevron', 17)}</button>${admin() ? `<button data-route="purchase"><span class="action-number">03</span><span>${icon('leaf', 19)}<b>Manage carbon credits</b><small>Maintain cover for residual emissions</small></span>${icon('chevron', 17)}</button>` : ''}</section><section class="surface-card carbon-ledger-card"><div class="card-heading"><div><span class="overline">CARBON CREDIT LEDGER</span><h2>Recent accounting activity</h2></div><button data-route="activity">View all</button></div>${admin() ? activityRows(3) : '<div class="empty-state"><p>Your administrator manages the department credit ledger.</p></div>'}</section></div>`;
@@ -1632,10 +1626,7 @@ function carbonShell(body) {
   const launchGift = `<button class="ai-cfo-gift" data-route="ai-cfo" aria-label="Discover the new AI CFO project"><span class="ai-cfo-gift-badge">NEW</span>${icon('gift', 21)}<span class="ai-cfo-gift-tooltip">Meet AI CFO</span></button>`;
   return shell(`${body}${launchGift}`)
     .replace('YOUR WORKSPACE', 'CARBON WORKSPACE')
-    .replace('More room to grow.', 'Build a lower-carbon future.')
-    .replace('Your team’s next big thing is just around the corner.', 'Measure first, then focus every reduction where it counts.')
-    .replace('Explore credit packs', 'Manage carbon credits')
-    .replace('YOUR SPACE TO DO MORE', 'MEASURE · REDUCE · REPORT');
+    .replace('YOUR SPACE TO DO MORE <span>✳</span>', `<span class="workspace-location">Workspace <i aria-hidden="true">/</i> <b>${esc(nav.find(([route]) => route === state.route)?.[1] || 'Overview')}</b></span>`);
 }
 
 const marketPrice = (paise) => money({ currency: 'INR', price_cents: paise });
@@ -1757,6 +1748,7 @@ function render() {
     departments: admin() ? departments : dashboard,
   }[state.route]();
   app.innerHTML = state.profile && !['home', 'login', 'register', 'ai-cfo', 'privacy', 'terms'].includes(state.route) ? (landownerSeller() ? sellerShell(content) : carbonShell(content)) : `${content}${toast()}`;
+  renderCleanups.push(mountFieldMotion(app));
   if (state.route === 'ai-cfo') setCfoScenario(app, 1);
    enhanceMotion(app);
    if (state.route === 'home') {
@@ -1765,11 +1757,7 @@ function render() {
     '.carbon-hero-copy, ' +
     '.carbon-hero-visual, ' +
     '.carbon-metrics, ' +
-    '.carbon-workflow, ' +
-    '.workflow-new-heading, ' +
-    '.workflow-new-item, ' +
     '.workflow-new-bottom, ' +
-    '.carbon-manifesto, ' +
     '.manifesto-points p'
   );
 
@@ -1879,7 +1867,6 @@ function render() {
   }
 
 }
-  if (complianceManager()) app.querySelector('.sidebar-help button')?.remove();
   const source = app.querySelector('[name="from_department_id"]');
   const destination = app.querySelector('[name="to_department_id"]');
   if (source && destination && source.value === destination.value) {

@@ -4,7 +4,6 @@
    Loaded last intentionally so legacy layout rules remain behaviour-safe.
    ======================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Instrument+Serif:ital@0;1&display=swap');
 
 :root {
   --field-ink: #123b30;
@@ -1842,3 +1841,10 @@ body, .carbon-marketing, .workspace, .auth-layout, .legal-page { background: lin
   text-shadow: 0 2px 10px rgba(0,0,0,.28);
 }
 .app-sidebar .app-logo .logo-symbol { font-size: 35px !important; }
+.sidebar-field-note { margin: 1.25rem .25rem; padding: 1rem; background: #1a3d30; border: 1px solid #42644e; border-radius: 12px; }
+.sidebar-field-note h3 { display: flex; align-items: center; gap: .5rem; margin: 0; color: #f6f8eb; font: 500 1.3rem/1.15 var(--field-serif, Georgia, serif); }
+.sidebar-field-note h3 span { display: inline-flex; color: #bad9a3; }
+.sidebar-field-note p { margin: .55rem 0 0; color: #cfdecd; font-size: .85rem; line-height: 1.5; }
+.sidebar-field-note a { display: inline-flex; min-height: 2.75rem; align-items: center; gap: .45rem; color: #daf0ba; font-size: .85rem; font-weight: 650; }
+.sidebar-field-note a:hover { text-decoration: underline; }
+.sidebar-field-note a:focus-visible { outline: 2px solid #daf0ba; outline-offset: 2px; }

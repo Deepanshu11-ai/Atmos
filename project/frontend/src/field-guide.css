@@ -1,0 +1,110 @@
+.field-record, .footprint-backdrop {
+  --field-night: #142f27;
+  --field-ivory: #f7f5e9;
+  --field-moss: #d5e6ad;
+  --field-rule: #aebfaf;
+}
+.footprint-backdrop img {
+  position: absolute;
+  inset: -17% 0;
+  width: 100%;
+  max-width: none;
+  height: 134%;
+  object-fit: cover;
+  transform: translateY(var(--field-travel, 0px));
+}
+/* The bottom edge of the clearing and the start of the workflow share one shadow. */
+.transect-world::before {content:'';position:absolute;inset:65% 0 0;z-index:1;background:linear-gradient(transparent,#10271f);pointer-events:none;}
+.carbon-marketing #how-it-works.clearing-workflow {padding-top:0 !important;scroll-margin-top:68px;background:transparent !important;}
+.clearing-intro {position:relative;isolation:isolate;overflow:clip;display:grid;grid-template-columns:1.45fr 1fr;align-items:center;gap:clamp(2rem,6vw,6rem);padding:clamp(2rem,5vw,5rem) max(6vw,calc((100vw - 1460px)/2)) clamp(6rem,10vw,10rem);background:#10271f;color:#fcf8e8;}
+.clearing-depth {position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none;mask-image:linear-gradient(transparent,#000 34%,#000 74%,transparent);}
+.clearing-depth i,.clearing-depth b {position:absolute;inset:-28% -4%;}
+.clearing-depth i {--forest-image:url('./textures/web/canopy.webp');background:linear-gradient(90deg,#10271ff5,#10271fb8 48%,#10271f66),var(--forest-image) center 68% / cover;transform:translateY(var(--field-travel,0px));}
+@media(max-width:700px) and (orientation:portrait){.clearing-depth i{--forest-image:url('./textures/web/canopy-portrait.webp');}}
+.carbon-manifesto {position:relative;isolation:isolate;overflow:clip;}
+.manifesto-forest,.manifesto-forest img,.manifesto-forest::after {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
+.manifesto-forest {z-index:-1;background:#102c22;}
+.manifesto-forest img {object-fit:cover;object-position:65% 64%;}
+.manifesto-forest > picture:first-child img {top:-16%;height:132%;transform:translateY(var(--field-travel,0px));}
+.manifesto-forest::after {content:'';background:linear-gradient(90deg,#102c22e8,#102c22ac 51%,#102c22a8),linear-gradient(0deg,#102c2240,#102c22ad);}
+.manifesto-forest .manifesto-light img {z-index:1;opacity:.42;}
+.clearing-depth b {background:radial-gradient(ellipse 49% 16% at 74% 64%,#d2dbb950,transparent),radial-gradient(ellipse 30% 10% at 49% 69%,#bacfbb30,transparent);transform:translateY(var(--field-near,0px));}
+.clearing-label {font:550 .73rem/1.4 var(--field-mono,monospace);letter-spacing:.12em;text-transform:uppercase;color:#deecba;}
+.clearing-intro h2 {font:400 clamp(2.9rem,5.5vw,6rem)/1 Georgia,serif;letter-spacing:-.06em;color:inherit;margin:.8rem 0 0;}
+.clearing-intro em {color:#deecba;font-weight:400;}
+.carbon-marketing .clearing-intro > p {color:#edf1e3;font-size:clamp(1rem,1.25vw,1.2rem);line-height:1.55;max-width:37ch;margin:0;}
+.clearing-workflow > .site-container {position:relative;isolation:isolate;margin-top:clamp(-4rem,-5vw,-2rem);}
+.clearing-workflow > .site-container::before {content:'';pointer-events:none;position:absolute;z-index:-1;inset:0 calc(50% - 50vw) auto;height:18rem;background:linear-gradient(#10271f 0 22%,transparent);}
+.clearing-workflow .workflow-new-grid {background:#f3f5ec;}
+.field-record-intro h2 {
+  font: 400 clamp(3rem, 7.8vw, 8rem)/.94 var(--field-serif, Georgia, serif);
+  letter-spacing: -.055em;
+  color: inherit;
+  margin: 0;
+}
+.carbon-marketing #how-it-works.clearing-workflow {padding-bottom:clamp(1.5rem,3vw,3rem) !important;}
+.field-record-band {position:relative;isolation:isolate;overflow:clip;}
+.field-record-grain {position:absolute;z-index:-1;inset:0;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 82% 57%,#a7c79c42,transparent 57%);mask-image:linear-gradient(transparent,#000 22%,#000 85%,transparent);}
+.field-record-grain::before {content:'';position:absolute;inset:-28% 38% -35% -27%;background:repeating-radial-gradient(ellipse at 30% 78%,transparent 0 16px,#6a886d36 17px,transparent 18px 26px);mask-image:linear-gradient(75deg,#000,transparent 83%);transform:rotate(-14deg);}
+.field-record-grain::after {content:'';position:absolute;inset:-20%;background:linear-gradient(112deg,transparent 27%,#f8efc883 40%,transparent 53%);}
+.field-record {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: clamp(2rem, 7vw, 8rem);
+  align-items: start;
+  padding-block: clamp(3.75rem, 8vw, 8rem);
+  color: var(--field-night);
+}
+.field-index { color: #426452; font: 600 .85rem/1.45 var(--field-mono, monospace); }
+.field-record-intro h2 { font-size: clamp(3rem, 5.2vw, 6.4rem); }
+.field-record-intro p:not(.field-index) { max-width: 39ch; font-size: 1.1rem; line-height: 1.55; }
+.field-record-sheet { background: #f2f5eb; border: 1px solid var(--field-rule); border-radius: .8rem; padding-inline: clamp(1rem, 2.5vw, 2rem); }
+.field-record-sheet details + details { border-top: 1px solid var(--field-rule); }
+.field-record-sheet summary { position:relative; isolation:isolate; display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .65rem; align-items: center; min-height: 4.5rem; cursor: pointer; list-style: none; font-weight: 650; }
+.field-record-sheet summary::before {content:'';position:absolute;inset:.45rem -.6rem;z-index:-1;border-radius:.4rem;background:linear-gradient(100deg,#d5e5c7,#e4edda);box-shadow:inset 2px 0 #628765;opacity:0;transform:scaleX(.97);transform-origin:left;}
+.field-record-sheet summary:focus-visible::before {opacity:1;transform:none;}
+@media (hover:hover) and (pointer:fine) {
+  .field-record-sheet summary:hover::before {opacity:1;transform:none;}
+  .field-record-sheet summary:hover .field-index {color:#1d4f36;}
+}
+.field-record-sheet summary::-webkit-details-marker { display: none; }
+.field-record-sheet summary:focus-visible { outline: 2px solid #325d45; outline-offset: -3px; }
+.field-record-sheet summary i { width: .55rem; height: .55rem; border: solid #365d48; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin-right: .45rem; }
+.field-record-sheet details[open] summary i { transform: rotate(225deg); }
+.field-record-entry { padding: 0 0 1.45rem 2.65rem; display: grid; gap: .35rem; }
+.field-record-entry span { color: #426452; }
+.field-record-entry strong { font: 400 clamp(1.9rem, 4vw, 3.5rem)/1.1 var(--field-serif, Georgia, serif); }
+.field-record-entry p { margin: .3rem 0 0; max-width: 46ch; line-height: 1.5; }
+.workspace .carbon-dashboard-hero.field-footprint {
+  isolation: isolate;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) !important;
+  background: #142f27 !important;
+  border-radius: 12px !important;
+}
+.carbon-dashboard-hero.field-footprint::before, .carbon-dashboard-hero.field-footprint::after { content: none; }
+.footprint-backdrop { position: absolute; inset: 0; overflow: clip; z-index: -1; pointer-events: none; }
+.footprint-backdrop img { object-position: center 57%; }
+.footprint-backdrop::after { content: ''; position: absolute; inset: 0; background: linear-gradient(96deg, #0b2a21f5, #103326d9 55%, #112f23b8); }
+.field-footprint .dashboard-signal { position: relative; inset: auto; min-width: 0; }
+.field-footprint .dashboard-footprint { position: relative; }
+.workspace .app-header .header-greeting .workspace-location { display:inline-flex; align-items:center; gap:.75rem; font:500 .95rem/1.4 var(--field-sans,system-ui); letter-spacing:0; text-transform:none; color:#365744; }
+.workspace-location i { font-style:normal; color:#7b9483; }
+.workspace-location b { color:#193c2c; }
+.field-footprint .dashboard-footprint .footprint-unmeasured { font-size: clamp(2.3rem, 4vw, 4.65rem) !important; line-height: 1; }
+.field-footprint .footprint-months { display: grid; gap: .5rem; margin: 1rem 0 0; padding: .7rem 0 0; border-top: 1px solid #aac6a583; }
+.footprint-months div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .3rem 1rem; }
+.footprint-months dt, .footprint-months dd { margin: 0; color: #ecf5e5; font-size: .85rem; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: no-preference) {
+  .field-record-grain::before {animation:field-rings 16s ease-in-out infinite alternate;}
+  .field-record-grain::after {animation:field-sun 12s ease-in-out infinite alternate;}
+  @keyframes field-rings {to {transform:translate(4%,-3%) rotate(-10deg) scale(1.05);}}
+  @keyframes field-sun {from {transform:translateX(-9%);opacity:.4;} to {transform:translateX(9%);opacity:.95;}}
+  .field-record-sheet summary::before {transition:opacity .22s ease,transform .25s ease-out;}
+  .field-record-sheet details[open] .field-record-entry { animation: field-unfold .28s ease-out both; }
+  @keyframes field-unfold { from { opacity: .4; transform: translateY(-.4rem); } }
+}
+@media (max-width: 760px) {
+  .field-record { grid-template-columns: minmax(0, 1fr); }
+  .clearing-intro {grid-template-columns:1fr;gap:.9rem;padding-inline:5vw;}
+  .workspace .carbon-dashboard-hero.field-footprint { grid-template-columns: minmax(0, 1fr) !important; }
+}

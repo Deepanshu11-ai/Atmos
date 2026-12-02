@@ -898,13 +898,18 @@ body {
 }
 
 .app-sidebar {
-  position: relative;
+  position: sticky;
   z-index: 5;
   width: 272px !important;
-  top: auto !important;
-  height: auto !important;
-  min-height: 100%;
-  align-self: stretch;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  align-self: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
   background: linear-gradient(165deg, #06241e 0%, #0d4032 58%, #0a3027 100%) !important;
   border-right: 1px solid rgba(179, 239, 195, .18) !important;
   box-shadow: 18px 0 55px rgba(4, 37, 28, .12);
@@ -923,11 +928,9 @@ body {
   pointer-events: none;
 }
 
-/* The sidebar is part of the document flow, rather than a viewport-height
-   sticky panel. Its background now continues beside long pages such as packs,
-   transactions, emissions, and forms. */
+/* Keep normal document scrolling for dashboard content and keyboard navigation. */
 .workspace { align-items: stretch; }
-.app-sidebar { position: relative !important; overflow: hidden; }
+.app-sidebar > * { flex-shrink: 0; }
 .app-main { min-width: 0; flex: 1; }
 
 /* Keep the supporting climate card connected to navigation. The previous
